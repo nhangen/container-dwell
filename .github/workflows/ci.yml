@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt ruff
+          pip install -r requirements.txt ruff==0.14.3
 
       - name: Lint Python sources
         run: ruff check src tests run_pipeline.py
@@ -30,5 +30,8 @@ jobs:
       - name: Verify offline pipeline execution
         run: python3 run_pipeline.py --skip-fetch
 
-      - name: Run unit and causal-leakage tests
+      - name: Check regenerated artifacts match the committed copies
+        run: git diff --exit-code -- artifacts data/modeling_dataset.csv
+
+      - name: Run unit and causal-alignment tests
         run: pytest -q
