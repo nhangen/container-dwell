@@ -131,7 +131,7 @@ def train_and_evaluate(
     dow_breakdown = pd.DataFrame(dow_rows).sort_values("next_dow").reset_index(drop=True)
 
     # Fit final RidgeCV on full modeling set to inspect standardized feature weights.
-    final_ridge = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(0, 3, 25)))
+    final_ridge = _make_models()["RidgeCV"]
     final_ridge.fit(modeling_df[CORE_FEATURES], modeling_df["y_next_berth"])
     ridge_est = final_ridge.named_steps["ridgecv"]
     coef_df = (
