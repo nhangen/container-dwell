@@ -72,10 +72,14 @@ def parse_pola_daily_vessels_text(text: str) -> pd.DataFrame:
     pattern = re.compile(
         r"^\s*(\d{1,2}/\d{1,2}/\d{4})\s+(\d+)\s+(\d+)\*?\s+(\d+)\s+([0-9.]+)\s+([0-9.]+)\s*$"
     )
+    dated_line = re.compile(r"^\s*\d{1,2}/\d{1,2}/\d{4}\b")
     rows = []
+    unmatched = []
     for line in text.splitlines():
         m = pattern.match(line)
         if not m:
+            if dated_line.match(line):
+                unmatched.append(line.strip())
             continue
         rows.append(
             {
@@ -86,6 +90,10 @@ def parse_pola_daily_vessels_text(text: str) -> pd.DataFrame:
                 "avg_days_berth": float(m.group(5)),
                 "avg_days_anc_berth": float(m.group(6)),
             }
+        )
+    if unmatched:
+        raise ValueError(
+            f"{len(unmatched)} dated POLA vessel rows failed to parse; first: {unmatched[0]!r}"
         )
     if not rows:
         raise ValueError("No daily vessel activity rows matched in POLA PDF text.")

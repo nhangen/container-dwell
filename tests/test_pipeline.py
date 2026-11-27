@@ -72,6 +72,15 @@ def test_parse_pola_daily_vessels_handles_asterisk_on_berth_column() -> None:
     assert df.loc[2, "date"] == pd.Timestamp("2026-11-25")
 
 
+def test_parse_pola_daily_vessels_rejects_unparseable_dated_rows() -> None:
+    sample = """
+        1/2/2026     0    12     2   3.5   3.5
+        1/5/2026     0*   14     2   3.5   3.5
+    """
+    with pytest.raises(ValueError, match="1/5/2026"):
+        parse_pola_daily_vessels_text(sample)
+
+
 def test_parse_pola_teu_table_handles_stray_period_and_blank_months() -> None:
     html = """
     <table>
