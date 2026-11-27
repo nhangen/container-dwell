@@ -169,6 +169,22 @@ def test_calendar_features_describe_the_target_day() -> None:
     assert tuesday["next_dow_2"] == 1
 
 
+def test_build_modeling_dataset_rejects_rows_dropped_beyond_warmup() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    late_start = daily["date"].iloc[30]
+    bts = bts[(bts["series_name"] != "lalb_ships_awaiting") | (bts["avail_date"] >= late_start)]
+    with pytest.raises(ValueError, match="dropped"):
+        build_modeling_dataset(daily, teu, bts)
+
+
+def test_build_modeling_dataset_drops_only_warmup_and_final_rows() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    df = build_modeling_dataset(daily, teu, bts)
+    assert len(df) == len(daily) - 20
+    assert df["date"].iloc[0] == daily["date"].iloc[19]
+    assert df["date"].iloc[-1] == daily["date"].iloc[-2]
+
+
 def _walkforward_frame(n: int = 16) -> pd.DataFrame:
     dates = pd.bdate_range("2026-03-02", periods=n + 1)
     rng = np.random.default_rng(0)

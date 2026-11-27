@@ -28,6 +28,8 @@ CORE_FEATURES = [
     "next_dow_4",
 ]
 
+LONGEST_WINDOW = 20
+
 EXTENDED_FEATURES = CORE_FEATURES + [
     "loaded_imports_teu",
     "empty_export_share",
@@ -73,7 +75,7 @@ def build_modeling_dataset(
         df[f"dep_lag{k}"] = df["vessels_departed"].shift(k)
 
     df["berth_roll5"] = df["vessels_berth"].rolling(5).mean()
-    df["berth_roll20"] = df["vessels_berth"].rolling(20).mean()
+    df["berth_roll20"] = df["vessels_berth"].rolling(LONGEST_WINDOW).mean()
     df["anchor_roll5"] = df["vessels_anchor"].rolling(5).mean()
     df["dep_roll5"] = df["vessels_departed"].rolling(5).mean()
     # POLA reports avg_days_berth = 0 on zero-departure days; mask those out of rolling turn time.
@@ -111,4 +113,13 @@ def build_modeling_dataset(
         ).drop(columns=["avail_date"])
 
     required = EXTENDED_FEATURES + ["y_next_berth", "target_date"]
-    return df.dropna(subset=required).reset_index(drop=True)
+    out = df.dropna(subset=required).reset_index(drop=True)
+    # (LONGEST_WINDOW - 1) rolling warm-up rows plus the final row, which has no next-day target.
+    max_structural_drop = LONGEST_WINDOW
+    n_dropped = len(df) - len(out)
+    if n_dropped > max_structural_drop:
+        raise ValueError(
+            f"build_modeling_dataset dropped {n_dropped} rows, expected at most "
+            f"{max_structural_drop}; check exogenous coverage for NaNs."
+        )
+    return out
