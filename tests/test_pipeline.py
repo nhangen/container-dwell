@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src import train_eval
 from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
 from src.fetch_data import parse_pola_daily_vessels_text, parse_pola_teu_table
 from src.train_eval import run_walkforward
@@ -159,10 +160,74 @@ def test_calendar_features_describe_the_target_day() -> None:
     assert tuesday["next_dow_2"] == 1
 
 
+def _walkforward_frame(n: int = 16) -> pd.DataFrame:
+    dates = pd.bdate_range("2026-03-02", periods=n + 1)
+    rng = np.random.default_rng(0)
+    y = rng.integers(5, 25, size=n + 1).astype(float)
+    return pd.DataFrame(
+        {
+            "date": dates[:-1],
+            "target_date": dates[1:],
+            "next_dow": dates[1:].dayofweek,
+            "vessels_berth": y[:-1],
+            "y_next_berth": y[1:],
+            "f": np.arange(n, dtype=float),
+        }
+    )
+
+
+class _RecordingModel:
+    def __init__(self, log: list[dict[str, list[int]]]) -> None:
+        self.log = log
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> _RecordingModel:
+        self.log.append({"train": list(X.index)})
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        self.log[-1]["test"] = list(X.index)
+        return np.zeros(len(X))
+
+
+def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> None:
+    log: list[dict[str, list[int]]] = []
+    monkeypatch.setattr(
+        train_eval,
+        "_make_models",
+        lambda: {name: _RecordingModel(log) for name in ("RidgeCV", "HistGBR", "RandomForest")},
+    )
+    df = _walkforward_frame()
+    min_train = 10
+    preds, metrics = run_walkforward(df, ["f"], min_train_rows=min_train)
+
+    assert len(preds) == len(df) - min_train
+    assert (metrics["n_eval"] == len(df) - min_train).all()
+    assert len(log) == 3 * (len(df) - min_train)
+    for entry in log:
+        (test_idx,) = entry["test"]
+        assert entry["train"] == list(range(test_idx))
+        assert (df.loc[entry["train"], "target_date"] <= df.loc[test_idx, "date"]).all()
+
+    for k, row in preds.iterrows():
+        idx = min_train + k
+        history = df.iloc[:idx]
+        assert row["ExpandingMean"] == pytest.approx(history["y_next_berth"].mean())
+        same_dow = history.loc[history["next_dow"] == row["next_dow"], "y_next_berth"]
+        assert row["DOWMean"] == pytest.approx(same_dow.mean())
+        assert row["Persistence"] == df.loc[idx, "vessels_berth"]
+
+
+def test_walkforward_requires_more_rows_than_the_training_floor() -> None:
+    df = _walkforward_frame(n=10)
+    with pytest.raises(ValueError, match="Need > 10 rows"):
+        run_walkforward(df, ["f"], min_train_rows=10)
+
+
 def test_walkforward_ridge_beats_persistence_on_cached_data() -> None:
-    df = pd.read_csv(DATA_DIR / "modeling_dataset.csv")
-    df["date"] = pd.to_datetime(df["date"])
-    df["target_date"] = pd.to_datetime(df["target_date"])
+    daily = pd.read_csv(DATA_DIR / "pola_daily_vessels.csv")
+    teu = pd.read_csv(DATA_DIR / "pola_monthly_teu.csv")
+    bts = pd.read_csv(DATA_DIR / "bts_weekly_indicators.csv")
+    df = build_modeling_dataset(daily, teu, bts)
 
     preds, metrics = run_walkforward(df, CORE_FEATURES, min_train_rows=90)
     assert np.isfinite(preds[["Persistence", "DOWMean", "RidgeCV", "HistGBR"]].to_numpy()).all()
