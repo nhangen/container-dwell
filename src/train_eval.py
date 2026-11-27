@@ -110,7 +110,6 @@ def train_and_evaluate(
 
     ablation = pd.concat([metrics_core, metrics_ext], ignore_index=True)
 
-    # Error breakdown by target day of week for Persistence vs RidgeCV vs HistGBR (Core).
     dow_rows = []
     for dow_idx, grp in preds_core.groupby("next_dow"):
         y = grp["actual"].to_numpy()
@@ -130,7 +129,6 @@ def train_and_evaluate(
         )
     dow_breakdown = pd.DataFrame(dow_rows).sort_values("next_dow").reset_index(drop=True)
 
-    # Fit final RidgeCV on full modeling set to inspect standardized feature weights.
     final_ridge = _make_models()["RidgeCV"]
     final_ridge.fit(modeling_df[CORE_FEATURES], modeling_df["y_next_berth"])
     ridge_est = final_ridge.named_steps["ridgecv"]

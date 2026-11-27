@@ -56,7 +56,6 @@ def plot_data_overview(
 
     fig, axes = plt.subplots(2, 1, figsize=(12, 8), dpi=160)
 
-    # Panel 1: 2026 daily POLA vessels at berth & 9+ day import container dwell share.
     ax1 = axes[0]
     ax1.plot(dv["date"], dv["vessels_berth"], color="#94a3b8", lw=1.0, alpha=0.8, label="Daily Vessels at Berth")
     ax1.plot(dv["date"], dv["berth_roll5"], color="#1d4ed8", lw=2.2, label="5-Day Rolling Avg (Berth)")
@@ -83,7 +82,6 @@ def plot_data_overview(
     lines2, labels2 = ax1_r.get_legend_handles_labels()
     ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left", frameon=True, facecolor="white")
 
-    # Panel 2: Port of LA Monthly Container TEUs (2019-2026).
     ax2 = axes[1]
     ax2.plot(mt["month_date"], mt["total_teus"] / 1e3, color="#0f172a", lw=2.0, label="Total TEUs")
     ax2.plot(mt["month_date"], mt["loaded_imports_teu"] / 1e3, color="#0284c7", lw=1.8, label="Loaded Imports")
@@ -148,7 +146,6 @@ def plot_error_diagnostics(
     """Plot model comparison, day-of-week error profile, and top Ridge coefficients."""
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 5.2), dpi=160)
 
-    # Panel 1: Model MAE comparison (Core vs Extended for learned models).
     ax1 = axes[0]
     core = ablation[ablation["feature_set"] == "Core (Vessel + Schedule)"].copy()
     core = core.sort_values("mae", ascending=True)
@@ -164,7 +161,6 @@ def plot_error_diagnostics(
         ax1.text(val + 0.04, idx, f"{val:.2f}", va="center", fontsize=9)
     ax1.set_xlim(0, core["mae"].max() + 0.55)
 
-    # Panel 2: Error by Target Day of Week.
     ax2 = axes[1]
     x = np.arange(len(dow_breakdown))
     w = 0.28
@@ -178,7 +174,6 @@ def plot_error_diagnostics(
     ax2.set_title("Walk-Forward MAE by Target Day\n(Schedule Cycle & Friday Surge)")
     ax2.legend(loc="upper right", frameon=True, facecolor="white", fontsize=8.5)
 
-    # Panel 3: Top 10 RidgeCV Standardized Coefficients.
     ax3 = axes[2]
     top_c = coefficients.head(10).iloc[::-1]
     c_colors = ["#1d4ed8" if v >= 0 else "#dc2626" for v in top_c["std_coef"]]
