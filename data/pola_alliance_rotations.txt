@@ -1,0 +1,140 @@
+                                                          Shipping Line Services and Port Rotations By Alliance
+                                                                             October 2026
+Alliance                   Service                  Terminal                                                Rotation                                       Vessel Size (TEUs)
+
+                     LOOP 1 - PRX / AAS2 /    Fenix Marine Services     Port Klang, Laem Chabang, Haiphong, Yantian, LOS ANGELES, Gwangyang, Qingdao,
+                                                                                                                                                             8,048 - 11,388
+                             PRX                 (FMS) Pier 300                               Shanghai, Ningbo, Shekou, Port Klang
+
+
+
+
+  OCEAN Alliance
+                     LOOP 5 - HBB / AAC2 /    APM Tereminals - Pier
+                                                                              Xingang, Qingdao, Shanghai, Ningbo, LOS ANGELES, Oakland, Xingang              8,452 - 11,850
+                         CPS / CC5                    400
+                     LOOP 7 - Guandong /        Everport Terminal         Laem Chabang, Vung Tau, Taipei, Kaohsiung, Yantian, LOS ANGELES, Oakland,
+                                                                                                                                                                 15,432
+                        AAS4 / HTW               Services (ETS)                                  Kaohsiung, Laem Chabang
+
+                                              CMA CGM / COSCO /         Port Klang, Haiphong, Vung Tau, Shanghai, LOS ANGELES, Oakland, Kaohsiung, Port
+                             MTE                                                                                                                             9,326 - 13,556
+                                               Evergreen / OOCL                                              Klang
+                                                                           Southampton, Le Havre, Rotterdam, Hamburg, Antwerp, Halifax, Pt. Everglades,
+                             AL5                     TraPac                     Cartagena, Rodman, LOS ANGELES, Oakland, Rodman, Cartagena,                   4,888 - 5,095
+                                                                                            Caucedo, St. John, Halifax, Southampton
+
+                             VSE                     TraPac             Singapore, Cai Mep, Haiphong, LOS ANGELES, Busan, Shanghai, Shekou, Singapore         5,600 - 6,750
+
+
+
+
+  Premier Alliance
+                                              Yusen Terminals LLC
+                             PS1                                                   Kobe, Nagoya, Tokyo, LOS ANGELES, Oakland, Tokyo, Kobe                     6,500 - 7,500
+                                                     (YTI)
+                                                                        Nhava Sheva, Pipavav, Singapore, Cai Mep, Yantian, LOS ANGELES, Oakland, Tokyo,
+                             PS3                     TraPac                                                                                                   6,572 - 9,592
+                                                                              Busan, Shanghai, Ningbo, Shekou, Singapore, Port Klang, Nhava Sheva
+                                                                        Yantian, Kaohsiung, Keelung, Shanghai, LOS ANGELES, Oakland, Keelung, Kaohsiung,
+                             PS4                      WBCT                                                                                                    8,241 - 8,626
+                                                                                                              Yantian
+
+                                                                        Shanghai, Ningbo, Kwangyang, Busan, LOS ANGELES, Oakland, Busan, Kwangyang,
+                             PS6             APM Terminals - Pier 400                                                                                            13,300
+                                                                                                      Incheon, Shanghai
+
+                                              Yusen Terminals LLC          Haiphong, Cai Mep, Shekou, Xiamen, Taipei, LOS ANGELES, Oakland, Shekou,
+                             PS7                                                                                                                            10,100 - 13,248
+                                                     (YTI)                                                 Haiphong
+
+
+
+
+                                                                                                                                                                    10/14/2026
+                                                                    Shipping Line Services and Port Rotations By Alliance
+                                                                                       October 2026
+               Alliance              Service                  Terminal                                                 Rotation                                         Vessel Size (TEUs)
+
+                                                                                                  Laem Chabang, Vung Tau, Yantian, LOS ANGELES,
+                                    TP6 / WC1          APM Terminals - Pier 400                                                                                           9,472 - 11,294
+                                                                                                             Yantian, Laem Chabang
+
+                                TP7 / WC5 - US Flag
+                                                       APM Terminals - Pier 400             Yokohama, Busan, Ningbo, LOS ANGELES, Oakland, Yokohama                        6,200 - 7,323
+                                      Service
+
+                 Gemini
+                                    TP8 / WC2          APM Terminals - Pier 400          Xingang, Qingdao, Busan, Shanghai, LOS ANGELES, Oakland, Xingang                11,008 - 11,294
+
+
+                                                                                                    Ningbo, Shanghai, Busan, Cartagena, New York,
+                                    TP12 / US2         APM Terminals - Pier 400                                                                                           9,326 - 10,100
+                                                                                                      Norfolk, Cartagena, LOS ANGELES, Ningbo
+
+                                                        Fenix Marine Services     Qingdao, Busan, Kobe, Nagoya, Yokohama, LOS ANGELES, Oakland, Yokohama, Naha,
+              CMA CGM / APL    EX1 - US Flag Service                                                                                                                       5,500 - 6,000
+                                                           (FMS) Pier 300                                          Busan, Qingdao
+
+              Maersk / Hapag                                                      Seattle (2x month), Oakland, LOS ANGELES, Auckland, Sydney, Melbourne, Tauranga,
+                                                        Fenix Marine Services
+               Lloyd / CMA            PANZ                                         Papeete (2x month), Vancouver BC (2x month), Oakland, LOS ANGELES, Auckland,               3,500
+                                                           (FMS) Pier 300
+                  CGM                                                                          Sydney, Melbourne, Adelaide (2x month), Tauranga, Seattle
+
+                                                        Fenix Marine Services
+              CMA CGM / APL            EXX                                        Haiphong, Ningbo, Shanghai, LOS ANGELES, Honolulu, Dutch Harbor, Busan, Haiphong            5,095
+                                                           (FMS) Pier 300
+
+
+
+Independent
+               ONE / Hapag-    Margarita NEO-Express    Yusen Terminals LLC       LOS ANGELES, Manzanillo, Lazaro Cardenas, Puerto Quetzal, Acajutla, Corinto, Puerto
+                                                                                                                                                                           2,664 - 2,758
+                  Lloyd         (MRX) (MAR / CCE)              (YTI)                           Caldera, Puerto Quetzal, Manzanillo, LOS ANGELES
+
+
+                                   HDS Service                  WBCT                                      Shanghai, LOS ANGELES, Shanghai                                  2,742 - 2,798
+              Hede Shipping
+                                   HDS3 Service                 WBCT                          Guangzhou (Nansha), LOS ANGELES, Guangzhou (Nansha)                          2,700 - 4,400
+
+                   Pearl               MSC                      WBCT                         Haiphong, Yantian, LOS ANGELES, Oakland, Busan, Haiphong                     8,010 - 13,500
+
+                 ZIM Line              ZX2                     TraPac                                 Shanghai, Ningbo, LOS ANGELES, Shanghai                              5,313 - 5,500
+
+
+                                                                                                                                                                                 10/14/2026
+                                  Carrier Websites
+                                   October 2026
+
+     Alliance          Carrier                             Website
+
+                         ONE                   https://www.one-line.com/en
+
+ Premier Alliance     Yang Ming               https://www.yangming.com/en
+
+                         HMM               https://www.hmm21.com/company.do
+
+
+                        Maersk                   https://www.maersk.com/
+Gemini Cooperation
+                     Hapag-Lloyd        https://www.hapag-lloyd.com/en/home.html
+
+
+                      CMA CGM                   https://www.cma-cgm.com/
+
+                       COSCO            https://www.lines.coscoshipping.com/home/
+  Ocean Alliance
+                        OOCL           https://www.oocl.com/eng/Pages/default.aspx
+
+                      Evergreen              https://www.evergreen-line.com/
+
+
+                         MSC                         https://www.msc.com/
+
+                     Hede Shipping                   http://en.hedehk.com/
+   Independent
+                       ZIM Line                      https://www.zim.com/
+
+                     Wan Hai Lines     https://www.wanhai.com/views/LocalMain.xhtml
+
