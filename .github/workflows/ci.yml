@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "orca/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff==0.14.3
+
+      - name: Lint Python sources
+        run: ruff check src tests run_pipeline.py
+
+      - name: Verify offline pipeline execution
+        run: python3 run_pipeline.py --skip-fetch
+
+      - name: Check regenerated artifacts match the committed copies
+        run: git diff --exit-code -- artifacts data/modeling_dataset.csv
+
+      - name: Run unit and causal-alignment tests
+        run: pytest -q

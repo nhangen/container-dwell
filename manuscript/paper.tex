@@ -1,0 +1,169 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.82in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+\usepackage{float}
+
+\captionsetup{font=small,labelfont=bf}
+
+\title{\textbf{Causal Short-Horizon Forecasting of Container Berth Congestion at the Port of Los Angeles Using Public Maritime Feeds}}
+\author{Nathan Hangen}
+\date{November 27, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Port congestion forecasts often fail in practice not from model under-capacity, but from target regime discontinuities, unmodeled publication lags, and missing operational schedule structure. Using exclusively public datasets from the Port of Los Angeles (POLA), the U.S.\ Bureau of Transportation Statistics (BTS), and The Dwell API, we construct a leakage-free baseline predicting next-business-day container vessels at berth (\texttt{vessels\_berth}) across 2026 ($n = 225$ business days; $205$ modeled observations after lag construction). We first document why two common public congestion proxies—MARAD/Marine Exchange offshore vessel queues and FHWA truck Planning-Time Index (PTI)—exhibit structural discontinuities that distort multi-year baselines. On the consistent POLA Wharfinger berth series, expanding-window walk-forward validation ($n_{\text{eval}} = 115$ business days, June--November 2026) shows that a strictly causal Ridge regression (\texttt{RidgeCV}) achieves $\text{MAE} = 1.74$ vessels ($\text{RMSE} = 2.17$, $R^2 = 0.273$), reducing error by $24.3\%$ relative to daily persistence ($\text{MAE} = 2.30$, $R^2 = -0.345$) and $23.6\%$ relative to a day-of-week expanding mean ($\text{MAE} = 2.28$, $R^2 = -0.182$), while slightly outperforming gradient-boosted trees (\texttt{HistGBR}, $\text{MAE} = 1.76$) and random forests ($\text{MAE} = 1.81$). An ablation adding publication-lagged monthly TEU volumes, national vessel TEU capacity, and regional Class I rail terminal dwell slightly degrades RMSE ($2.17 \to 2.22$), demonstrating that daily berth occupancy is governed primarily by carrier-alliance weekly berthing waves ($\approx 9.1$ vessels Mon--Tue vs.\ $\approx 11.9$--$12.7$ Wed--Fri) and recent berth turn-time momentum rather than slow macro aggregates. We quantify remaining error regimes—including a $+1.14$-vessel Friday underprediction bias during peak season and near-zero correlation ($r = -0.034$) with yard container aging—and identify archived vessel estimated departure times (ETDs) and 40-NM AIS arrival pipelines as the highest-value signals for production deployment.
+\end{abstract}
+
+\section{Introduction and Target Selection}
+Predicting marine terminal congestion from public data requires matching the forecasting horizon to a target series that is stationary in measurement definition and timely in release cadence. Prior to model fitting, exploratory audits of three widely cited San Pedro Bay congestion metrics revealed two severe measurement hazards:
+\begin{enumerate}
+    \item \textbf{Post-pandemic queue regime collapse:} In the BTS/MARAD Marine Exchange series for Los Angeles--Long Beach (\texttt{LA-LB} containerships awaiting berth, $307$ weekly observations from July 2021 through November 2026), offshore queues ranged from $25$ to $106$ vessels in 2021--2022 before collapsing to $0$--$4$ vessels in 2023--2026 (median $1.0$). Linear and tree baselines trained across the 2021--2024 transition suffer severe variance inflation on recent low-queue regimes.
+    \item \textbf{Road-network baseline step discontinuity:} FHWA National Performance Management Research Data Set (NPMRDS) indicators around LA--Long Beach exhibit a sharp methodological step change in June 2026, with the monthly Planning-Time Index dropping from $4.07$ (May 2026) to $2.25$ (June 2026) and average truck speed jumping from $20.6$\,mph to $26.4$\,mph in a single month \citep{bts_indicators_2026}.
+\end{enumerate}
+
+To avoid fitting on broken baselines or collapsed variance, we target \textbf{next-business-day active container vessels at berth} (\texttt{vessels\_berth}) from the Port of Los Angeles Wharfinger Division's daily \emph{Container Vessel In Port Activity} report \citep{pola_vessels_2026}. Across $225$ business days from January 2 to November 25, 2026, \texttt{vessels\_berth} ranges smoothly from $3$ to $18$ vessels ($\mu = 10.98$, $\sigma = 2.85$) under a uniform reporting methodology.
+
+\section{Public Data Sources and Provenance}
+We integrate five public feeds pulled programmatically via reproducible parsers in \texttt{src/fetch\_data.py}:
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Dataset} & \textbf{Source} & \textbf{Resolution \& Span} & \textbf{Role} \\
+\midrule
+Daily Vessel Activity (PDF) & POLA Wharfinger \citep{pola_vessels_2026} & $225$ bus.\ days (2026-01--11) & Target, anchor, departures, berth days \\
+Live Berth Roster (PDF p.\,1) & POLA Wharfinger \citep{pola_vessels_2026} & $16$ vessels (2026-11-25) & Reference stay duration ($4.81$\,d mean) \\
+Alliance Port Rotations (PDF) & POLA Operations \citep{pola_rotations_2026} & Oct 2026 schedule & Documents weekly alliance loop cadence \\
+Monthly Container TEUs & POLA Statistics \citep{pola_teu_2026} & $94$ months (2019-01--2026-10) & Loaded/empty TEU throughput \\
+Freight Indicators (\texttt{y5ut-ibwt}) & BTS / MARAD / STB \citep{bts_indicators_2026} & Weekly ($264$--$411$ wks) & Calling TEU cap., Barstow/Colton dwell \\
+Import Box Dwell (9+ Day) & The Dwell API \citep{thedwell_2026} & $81$ bus.\ days (2026-07--11) & Yard-aging residual cross-check \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Public data sources ingested by the pipeline.}
+\label{tab:sources}
+\end{table}
+
+Figure~\ref{fig:overview} illustrates the 2026 daily POLA berth load alongside the July--November 2026 rise in import containers dwelling 9+ days on terminal ($9.01\% \to 28.12\%$) and the multi-year monthly POLA TEU cycle ($1,026,872$ total TEUs in October 2026, including $538,620$ loaded imports and $372,905$ empty exports).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/01_data_overview.png}
+\caption{Top: Port of Los Angeles 2026 daily container vessels at berth (with 5-day rolling mean) and July--November import container 9+ day dwell share. Bottom: Monthly Port of LA container throughput (2019--2026).}
+\label{fig:overview}
+\end{figure}
+
+\section{Causal Feature Engineering and Leakage Controls}
+Predicting $y_{t+1} = \texttt{vessels\_berth}(t_{\text{next}})$ from information strictly available at report date $t$ yields $205$ complete modeling rows ($t \in [\text{2026-01-30}, \text{2026-11-24}]$). Three causal hygiene rules govern \texttt{src/features.py}:
+\begin{enumerate}
+    \item \textbf{Publication-lag backward joins:} POLA releases prior-month TEU statistics mid-month; monthly TEUs are aligned via a backward \texttt{merge\_asof} on $\text{avail\_date} = \text{month\_end} + 15\text{ days}$. Weekly BTS series are lagged by $+7\text{ days}$ ($+3\text{ days}$ for MARAD queue counts) before backward alignment.
+    \item \textbf{Zero-departure dwell masking:} On days with zero vessel departures, POLA reports $\texttt{avg\_days\_berth} = 0$. Computing rolling turn-time momentum (\texttt{dwell\_roll5}) masks zero-departure days prior to averaging so reporting zeros do not masquerade as instant vessel turns.
+    \item \textbf{Known calendar transition features:} The next business date $t_{\text{next}}$ is known in advance, giving target day-of-week indicators (\texttt{next\_dow\_0..4}) and calendar gap (\texttt{next\_gap\_days}, distinguishing 1-day weekday steps from 3- or 4-day weekend/holiday spans).
+\end{enumerate}
+
+We evaluate two feature sets:
+\begin{itemize}
+    \item \textbf{Core (Vessel + Schedule, 21 features):} Current berth, anchor, departure, and berth-dwell counts; berth lags $\{1,2,3,5\}$ and departure lags $\{1,2\}$; 5-day and 20-day rolling means (\texttt{berth\_roll5}, \texttt{berth\_roll20}, \texttt{anchor\_roll5}, \texttt{dep\_roll5}, \texttt{dwell\_roll5}); \texttt{next\_gap\_days}; and target day-of-week one-hot dummies.
+    \item \textbf{Extended (+TEU +Cap +Rail +Wait, 26 features):} Adds publication-lagged monthly loaded imports (\texttt{loaded\_imports\_teu}), \texttt{empty\_export\_share}, weekly \texttt{us\_vessel\_teu\_cap}, weekly \texttt{barstow\_bnsf\_dwell\_hrs}, and weekly \texttt{lalb\_ships\_awaiting}.
+\end{itemize}
+
+\section{Walk-Forward Experimental Setup and Results}
+We evaluate all models using strict expanding-window walk-forward validation over the final $n_{\text{eval}} = 115$ business days (June 11 to November 25, 2026), starting from a $90$-day minimum training window. Regularization strength $\alpha \in [10^0, 10^3]$ in \texttt{RidgeCV} (with in-fold standardization) is selected exclusively inside each training fold. We benchmark against three naive baselines: Persistence ($y_{t+1} = y_t$), Expanding Mean, and Day-of-Week Expanding Mean (\texttt{DOWMean}), alongside \texttt{HistGradientBoostingRegressor} (\texttt{HistGBR}) and \texttt{RandomForestRegressor}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Feature Set} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} & \textbf{Bias} & \textbf{P90 $|e|$} \\
+\midrule
+\textbf{RidgeCV} & \textbf{Core (Vessel + Schedule)} & \textbf{1.74} & \textbf{2.17} & \textbf{0.273} & $+0.39$ & \textbf{3.48} \\
+HistGBR & Core (Vessel + Schedule) & 1.76 & 2.24 & 0.230 & $+0.41$ & 3.63 \\
+RandomForest & Core (Vessel + Schedule) & 1.81 & 2.28 & 0.201 & $+0.52$ & 3.51 \\
+\midrule
+RidgeCV & Extended (+TEU +Cap +Rail +Wait) & 1.74 & 2.22 & 0.244 & $+0.16$ & 3.85 \\
+HistGBR & Extended (+TEU +Cap +Rail +Wait) & 1.81 & 2.27 & 0.206 & $+0.37$ & 3.77 \\
+RandomForest & Extended (+TEU +Cap +Rail +Wait) & 1.83 & 2.29 & 0.194 & $+0.52$ & 3.53 \\
+\midrule
+DOW Exp.\ Mean & Target day-of-week mean & 2.28 & 2.77 & $-0.182$ & $+1.67$ & 4.44 \\
+Persistence & $y_{t+1} = y_t$ & 2.30 & 2.95 & $-0.345$ & $+0.02$ & 5.00 \\
+Expanding Mean & Running training mean & 2.42 & 3.05 & $-0.430$ & $+1.63$ & 5.07 \\
+\bottomrule
+\end{tabular}
+\caption{Expanding-window walk-forward performance across $n_{\text{eval}} = 115$ business days (June--November 2026). Errors are in container vessels at berth.}
+\label{tab:results}
+\end{table}
+
+Table~\ref{tab:results} yields two primary empirical findings:
+\begin{enumerate}
+    \item \textbf{Linear regularization outperforms trees and naive baselines:} \texttt{RidgeCV} lowers MAE by $24.3\%$ ($2.30 \to 1.74$) and RMSE by $26.4\%$ ($2.95 \to 2.17$) relative to persistence. Tree ensembles slightly underperform linear Ridge at $n \in [90, 204]$ training rows due to variance in high-dimensional lag splits.
+    \item \textbf{Exogenous macro/rail series hurt short-horizon accuracy:} Adding lagged monthly TEUs, national vessel capacity, and regional rail dwell increases \texttt{RidgeCV} RMSE ($2.17 \to 2.22$) and \texttt{HistGBR} RMSE ($2.24 \to 2.27$). With a $\sim 45$-day publication lag, monthly TEUs act as coarse step functions across a 10-month daily window and add collinear noise rather than daily arrival signal.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{../figures/02_walkforward_predictions_and_errors.png}
+\caption{Out-of-sample walk-forward predictions (\texttt{RidgeCV} and \texttt{HistGBR} vs.\ actual berth counts) and signed residuals with 10-day rolling MAE across June--November 2026.}
+\label{fig:walkforward}
+\end{figure}
+
+\section{Error Diagnostics and Structural Limits}
+Figure~\ref{fig:diagnostics} decomposes model errors by target day of week and inspects the standardized \texttt{RidgeCV} coefficients ($\alpha = 13.34$ on the full 205-row fit).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{../figures/03_error_diagnostics.png}
+\caption{Left: Model MAE comparison. Center: Walk-forward MAE by target day of week. Right: Top 10 standardized \texttt{RidgeCV} coefficients.}
+\label{fig:diagnostics}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Target Day} & \textbf{$n$} & \textbf{Actual Mean} & \textbf{Ridge Pred Mean} & \textbf{Persist.\ MAE} & \textbf{DOWMean MAE} & \textbf{RidgeCV MAE} & \textbf{Ridge Bias} \\
+\midrule
+Monday & $22$ & $10.45$ & $9.94$ & $3.00$ & $2.47$ & $1.92$ & $+0.52$ \\
+Tuesday & $24$ & $10.38$ & $9.80$ & $1.54$ & $2.28$ & $1.33$ & $+0.58$ \\
+Wednesday & $23$ & $13.04$ & $12.99$ & $3.09$ & $2.22$ & $1.92$ & $+0.06$ \\
+Thursday & $24$ & $13.42$ & $13.67$ & $2.00$ & $1.89$ & $1.71$ & $-0.26$ \\
+Friday & $22$ & $13.32$ & $12.18$ & $1.91$ & $2.55$ & $1.84$ & $+1.14$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Walk-forward error breakdown by target day of week ($n_{\text{eval}} = 115$).}
+\label{tab:dow}
+\end{table}
+
+Three structural mechanisms explain both the gains and the residual floor ($\text{MAE} \approx 1.74$ vessels):
+\begin{itemize}
+    \item \textbf{Weekly alliance loop wave vs.\ seasonal level:} Across 2026, POLA berth counts average $9.29$ on Mondays and $9.02$ on Tuesdays before climbing to $11.87$ (Wednesday), $12.70$ (Thursday), and $11.89$ (Friday) as trans-Pacific alliance loops berth midweek \citep{pola_rotations_2026}. Persistence fails sharply across Mon/Wed transitions ($\text{MAE} = 3.00$--$3.09$), whereas \texttt{DOWMean} ignores the spring-to-autumn volume ramp ($\text{bias} = +1.67$). \texttt{RidgeCV} reconciles both via \texttt{vessels\_berth} ($+0.89$), \texttt{berth\_roll5} ($+0.57$), \texttt{dwell\_roll5} ($+0.42$), and day-of-week weights (\texttt{next\_dow\_0} $= -0.79$, \texttt{next\_dow\_3} $= +0.58$).
+    \item \textbf{Friday peak-season bias and weekend reporting compression:} Fridays show the largest systematic underprediction ($+1.14$ vessels, Table~\ref{tab:dow}) as late-2026 peak arrivals clustered ahead of the weekend. Conversely, Wharfinger reports batch Friday-evening through Sunday departures into Monday's tally ($9$--$13$ departures on Mondays vs.\ $0$--$4$ midweek), obscuring true weekend turn-times.
+    \item \textbf{Berth occupancy vs.\ yard box dwell decoupling:} Over the 81-day overlap with daily POLA import container aging (July 20--November 25, 2026) \citep{thedwell_2026}, the 9+ day box dwell share correlates weakly with actual berth count ($r = 0.073$) and shows virtually zero correlation with \texttt{RidgeCV} berth residuals ($r = -0.034$). Berth congestion and terminal yard aging reflect distinct bottlenecks (vessel schedule arrival windows vs.\ inland drayage and on-dock rail take-away).
+\end{itemize}
+
+\section{Conclusion and Production Roadmap}
+A compact, causally aligned Ridge baseline captures weekly schedule periodicity and multi-day berth persistence well enough to cut forecasting error by roughly one-quarter over naive benchmarks. Closing the remaining $\sim 1.7$-vessel daily MAE requires data sources that public archives currently omit: (1) archiving daily vessel ETDs from page 1 of the Wharfinger PDF (which on November 25, 2026 listed $16$ berthed vessels with a $4.81$-day mean planned stay, but lacks historical snapshots), (2) ingesting AIS/40-NM inbound vessel arrival streams by terminal (APMT, TraPac, WBCT, Yusen, Everport, Fenix), and (3) replacing point predictions with conformal or quantile intervals calibrated for terminal labor and drayage dispatch.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
