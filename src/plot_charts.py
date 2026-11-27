@@ -25,6 +25,18 @@ plt.rcParams.update(
 )
 
 
+def _year_span(dates: pd.Series) -> str:
+    first, last = dates.min().year, dates.max().year
+    return str(first) if first == last else f"{first}-{last}"
+
+
+def _month_span(dates: pd.Series) -> str:
+    first, last = dates.min(), dates.max()
+    if first.year == last.year:
+        return f"{first:%b}-{last:%b %Y}"
+    return f"{first:%b %Y}-{last:%b %Y}"
+
+
 def plot_data_overview(
     daily_vessels: pd.DataFrame,
     monthly_teu: pd.DataFrame,
@@ -49,7 +61,10 @@ def plot_data_overview(
     ax1.plot(dv["date"], dv["vessels_berth"], color="#94a3b8", lw=1.0, alpha=0.8, label="Daily Vessels at Berth")
     ax1.plot(dv["date"], dv["berth_roll5"], color="#1d4ed8", lw=2.2, label="5-Day Rolling Avg (Berth)")
     ax1.set_ylabel("Container Vessels at Berth", color="#1d4ed8", fontweight="bold")
-    ax1.set_title("Port of Los Angeles 2026 Daily Berth Load & Import Container Aging (9+ Day Dwell Share)")
+    ax1.set_title(
+        f"Port of Los Angeles {_year_span(dv['date'])} Daily Berth Load & Import Container Aging "
+        "(9+ Day Dwell Share)"
+    )
     ax1.xaxis.set_major_formatter(mdates.DateFormatter("%b %Y"))
 
     ax1_r = ax1.twinx()
@@ -74,7 +89,10 @@ def plot_data_overview(
     ax2.plot(mt["month_date"], mt["loaded_imports_teu"] / 1e3, color="#0284c7", lw=1.8, label="Loaded Imports")
     ax2.plot(mt["month_date"], mt["empty_exports_teu"] / 1e3, color="#f59e0b", lw=1.6, label="Empty Exports")
     ax2.set_ylabel("Thousand TEUs / Month", fontweight="bold")
-    ax2.set_title("Port of Los Angeles Monthly Container Volume (Jan 2019 - Oct 2026)")
+    ax2.set_title(
+        "Port of Los Angeles Monthly Container Volume "
+        f"({mt['month_date'].min():%b %Y} - {mt['month_date'].max():%b %Y})"
+    )
     ax2.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%m"))
     ax2.legend(loc="upper left", ncol=3, frameon=True, facecolor="white")
 
@@ -98,7 +116,10 @@ def plot_walkforward_errors(preds: pd.DataFrame, out_path: Path) -> None:
     ax1.plot(df["target_date"], df["RidgeCV"], color="#2563eb", lw=1.9, label="RidgeCV Prediction")
     ax1.plot(df["target_date"], df["HistGBR"], color="#059669", lw=1.4, alpha=0.8, linestyle="--", label="HistGBR Prediction")
     ax1.set_ylabel("Vessels at Berth")
-    ax1.set_title(f"Expanding-Window Walk-Forward Predictions (n = {len(df)} Business Days, Jun-Nov 2026)")
+    ax1.set_title(
+        f"Expanding-Window Walk-Forward Predictions (n = {len(df)} Business Days, "
+        f"{_month_span(df['target_date'])})"
+    )
     ax1.legend(loc="upper left", ncol=3, frameon=True, facecolor="white")
 
     ax2 = axes[1]
@@ -109,7 +130,7 @@ def plot_walkforward_errors(preds: pd.DataFrame, out_path: Path) -> None:
     ax2.plot(df["target_date"], df["pers_ae_roll10"], color="#64748b", lw=1.6, linestyle="--", label="Persistence 10-Day Rolling MAE")
     ax2.set_ylabel("Error (Vessels)")
     ax2.set_title("Signed Forecast Residuals & 10-Day Rolling MAE Over Test Window")
-    ax2.set_ylim(-5.2, 6.4)
+    ax2.set_ylim(df["ridge_err"].min() - 0.75, df["ridge_err"].max() + 1.35)
     ax2.xaxis.set_major_formatter(mdates.DateFormatter("%b %d"))
     ax2.legend(loc="upper left", ncol=3, frameon=True, facecolor="white")
 
