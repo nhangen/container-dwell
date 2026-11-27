@@ -14,6 +14,8 @@ from sklearn.preprocessing import StandardScaler
 
 from src.features import CORE_FEATURES, EXTENDED_FEATURES
 
+ARTIFACT_FLOAT_FORMAT = "%.10g"
+
 DOW_LABELS = {0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri"}
 
 
@@ -145,12 +147,12 @@ def train_and_evaluate(
         .reset_index(drop=True)
     )
 
-    metrics_core.to_csv(artifacts_dir / "metrics.csv", index=False)
-    ablation.to_csv(artifacts_dir / "ablation.csv", index=False)
-    preds_core.to_csv(artifacts_dir / "walkforward_predictions.csv", index=False)
-    preds_ext.to_csv(artifacts_dir / "walkforward_predictions_extended.csv", index=False)
-    dow_breakdown.to_csv(artifacts_dir / "dow_error_breakdown.csv", index=False)
-    coef_df.to_csv(artifacts_dir / "ridge_coefficients.csv", index=False)
+    metrics_core.to_csv(artifacts_dir / "metrics.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    ablation.to_csv(artifacts_dir / "ablation.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    preds_core.to_csv(artifacts_dir / "walkforward_predictions.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    preds_ext.to_csv(artifacts_dir / "walkforward_predictions_extended.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    dow_breakdown.to_csv(artifacts_dir / "dow_error_breakdown.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    coef_df.to_csv(artifacts_dir / "ridge_coefficients.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
 
     return {
         "metrics": metrics_core,
