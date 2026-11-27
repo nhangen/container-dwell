@@ -29,6 +29,7 @@ THE_DWELL_BOXDWELL_URL = (
     "los-angeles-import-containers.json"
 )
 BTS_SODA_BASE = "https://data.transportation.gov/resource/y5ut-ibwt.json"
+BTS_ROW_LIMIT = 5000
 
 MONTH_MAP = {
     "January": 1,
@@ -215,9 +216,13 @@ def fetch_bts_series(indicator: str, measure1: str | None = None, col_name: str 
         where += f" AND measure1='{measure1}'"
     url = (
         f"{BTS_SODA_BASE}?$where={urllib.parse.quote(where)}"
-        "&$limit=5000&$order=date%20ASC"
+        f"&$limit={BTS_ROW_LIMIT}&$order=date%20ASC"
     )
     rows = json.loads(_http_get_bytes(url).decode("utf-8"))
+    if not rows:
+        raise ValueError(f"BTS query returned no rows: {where}")
+    if len(rows) >= BTS_ROW_LIMIT:
+        raise ValueError(f"BTS query hit the {BTS_ROW_LIMIT}-row limit and may be truncated: {where}")
     df = pd.DataFrame(rows)
     df["date"] = pd.to_datetime(df["date"])
     df[col_name] = pd.to_numeric(df["value1"], errors="coerce")

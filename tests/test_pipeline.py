@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from src import train_eval
+from src import fetch_data, train_eval
 from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
 from src.fetch_data import parse_pola_daily_vessels_text, parse_pola_teu_table
 from src.train_eval import run_walkforward
@@ -79,6 +80,19 @@ def test_parse_pola_daily_vessels_rejects_unparseable_dated_rows() -> None:
     """
     with pytest.raises(ValueError, match="1/5/2026"):
         parse_pola_daily_vessels_text(sample)
+
+
+def test_fetch_bts_series_names_the_query_when_it_returns_no_rows(monkeypatch) -> None:
+    monkeypatch.setattr(fetch_data, "_http_get_bytes", lambda url: b"[]")
+    with pytest.raises(ValueError, match="Barstow"):
+        fetch_data.fetch_bts_series("Average Dwell Time", "Barstow, CA", "x")
+
+
+def test_fetch_bts_series_rejects_a_result_at_the_row_limit(monkeypatch) -> None:
+    rows = [{"date": "2020-01-01T00:00:00.000", "value1": "1"}] * fetch_data.BTS_ROW_LIMIT
+    monkeypatch.setattr(fetch_data, "_http_get_bytes", lambda url: json.dumps(rows).encode())
+    with pytest.raises(ValueError, match="row limit"):
+        fetch_data.fetch_bts_series("Average Dwell Time", "Barstow, CA", "x")
 
 
 def test_parse_pola_teu_table_handles_stray_period_and_blank_months() -> None:
