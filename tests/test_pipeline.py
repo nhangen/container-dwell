@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
 from src.fetch_data import parse_pola_daily_vessels_text, parse_pola_teu_table
@@ -13,8 +14,51 @@ from src.train_eval import run_walkforward
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 
+BTS_SERIES = ("us_vessel_teu_cap", "barstow_bnsf_dwell_hrs", "lalb_ships_awaiting")
 
-def test_parse_pola_daily_vessels_handles_asterisks_and_zero_departures() -> None:
+
+def _synthetic_inputs(n_days: int = 40) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    dates = pd.bdate_range("2026-03-02", periods=n_days)
+    idx = np.arange(n_days)
+    daily = pd.DataFrame(
+        {
+            "date": dates,
+            "vessels_anchor": idx % 7,
+            "vessels_berth": 10 + idx,
+            "vessels_departed": np.where(idx % 4 == 0, 0, 1 + idx % 3),
+            "avg_days_berth": np.where(idx % 4 == 0, 0.0, 2.0 + idx / 10),
+            "avg_days_anc_berth": 3.0 + idx / 10,
+        }
+    )
+    months = pd.date_range("2025-12-01", "2026-06-01", freq="MS")
+    teu = pd.DataFrame(
+        {
+            "month_date": months,
+            "avail_date": months + pd.DateOffset(months=1) + pd.Timedelta(days=14),
+            "loaded_imports_teu": 400_000.0 + 1_000 * np.arange(len(months)),
+            "total_teus": 800_000.0 + 2_000 * np.arange(len(months)),
+            "empty_exports_teu": 200_000.0 + 500 * np.arange(len(months)),
+        }
+    )
+    weeks = pd.date_range("2026-02-02", "2026-06-01", freq="W-MON")
+    bts = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "series_name": name,
+                    "date": weeks,
+                    "avail_date": weeks + pd.Timedelta(days=3 + k),
+                    "value": 100.0 * (k + 1) + np.arange(len(weeks)),
+                }
+            )
+            for k, name in enumerate(BTS_SERIES)
+        ],
+        ignore_index=True,
+    )
+    return daily, teu, bts
+
+
+def test_parse_pola_daily_vessels_handles_asterisk_on_berth_column() -> None:
     sample = """
         1/2/2026     0    12*    2   3.5   3.5
        11/6/2026     0    14     0   0     0
@@ -41,15 +85,78 @@ def test_parse_pola_teu_table_handles_stray_period_and_blank_months() -> None:
     assert df.loc[0, "avail_date"] == pd.Timestamp("2020-12-15")
 
 
-def test_causal_feature_alignment_has_no_future_leakage() -> None:
-    daily = pd.read_csv(DATA_DIR / "pola_daily_vessels.csv")
-    teu = pd.read_csv(DATA_DIR / "pola_monthly_teu.csv")
-    bts = pd.read_csv(DATA_DIR / "bts_weekly_indicators.csv")
+def test_features_align_exactly_with_past_rows_and_next_day_target() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    shuffled = daily.sample(frac=1.0, random_state=0)
+    df = build_modeling_dataset(shuffled, teu, bts)
+    raw = daily.set_index("date")
+    berth = raw["vessels_berth"]
+    dates = list(raw.index)
 
+    assert len(df) > 10
+    for _, row in df.iterrows():
+        i = dates.index(row["date"])
+        assert row["target_date"] == dates[i + 1]
+        assert row["y_next_berth"] == berth.iloc[i + 1]
+        assert row["berth_lag1"] == berth.iloc[i - 1]
+        assert row["berth_lag5"] == berth.iloc[i - 5]
+        assert row["berth_roll5"] == pytest.approx(berth.iloc[i - 4 : i + 1].mean())
+        assert row["berth_roll20"] == pytest.approx(berth.iloc[i - 19 : i + 1].mean())
+
+        teu_visible = teu[teu["avail_date"] <= row["date"]].sort_values("avail_date").iloc[-1]
+        assert row["loaded_imports_teu"] == teu_visible["loaded_imports_teu"]
+        for name in BTS_SERIES:
+            s = bts[(bts["series_name"] == name) & (bts["avail_date"] <= row["date"])]
+            assert row[name] == s.sort_values("avail_date")["value"].iloc[-1]
+
+
+def test_features_unchanged_when_future_inputs_change() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    base = build_modeling_dataset(daily, teu, bts)
+    cutoff = base["date"].iloc[len(base) // 2]
+
+    d2, t2, b2 = daily.copy(), teu.copy(), bts.copy()
+    future_day = d2["date"] > cutoff
+    for col in ("vessels_anchor", "vessels_berth", "vessels_departed", "avg_days_berth"):
+        d2.loc[future_day, col] = d2.loc[future_day, col] * 3 + 50
+    t2.loc[t2["avail_date"] > cutoff, ["loaded_imports_teu", "empty_exports_teu"]] *= 5
+    b2.loc[b2["avail_date"] > cutoff, "value"] += 1_000
+    perturbed = build_modeling_dataset(d2, t2, b2)
+
+    past = base["date"] <= cutoff
+    pd.testing.assert_frame_equal(
+        base.loc[past, EXTENDED_FEATURES].reset_index(drop=True),
+        perturbed.loc[past, EXTENDED_FEATURES].reset_index(drop=True),
+    )
+    before_cutoff = base["date"] < cutoff
+    pd.testing.assert_series_equal(
+        base.loc[before_cutoff, "y_next_berth"].reset_index(drop=True),
+        perturbed.loc[before_cutoff, "y_next_berth"].reset_index(drop=True),
+    )
+
+
+def test_berth_turn_time_roll_ignores_zero_departure_days() -> None:
+    daily, teu, bts = _synthetic_inputs()
     df = build_modeling_dataset(daily, teu, bts)
-    assert (pd.to_datetime(df["teu_avail_date"]) <= pd.to_datetime(df["date"])).all()
-    assert (pd.to_datetime(df["target_date"]) > pd.to_datetime(df["date"])).all()
-    assert not df[EXTENDED_FEATURES + ["y_next_berth"]].isna().any().any()
+    raw = daily.set_index("date")
+    dates = list(raw.index)
+    for _, row in df.iterrows():
+        i = dates.index(row["date"])
+        window = raw.iloc[i - 4 : i + 1]
+        expected = window.loc[window["vessels_departed"] > 0, "avg_days_berth"].mean()
+        assert row["dwell_roll5"] == pytest.approx(expected)
+
+
+def test_calendar_features_describe_the_target_day() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    df = build_modeling_dataset(daily, teu, bts)
+    friday = df[df["date"].dt.dayofweek == 4].iloc[0]
+    assert friday["next_gap_days"] == 3
+    assert friday["next_dow_0"] == 1
+    assert friday["next_dow_4"] == 0
+    tuesday = df[df["date"].dt.dayofweek == 1].iloc[0]
+    assert tuesday["next_gap_days"] == 1
+    assert tuesday["next_dow_2"] == 1
 
 
 def test_walkforward_ridge_beats_persistence_on_cached_data() -> None:
