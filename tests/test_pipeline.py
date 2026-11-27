@@ -191,6 +191,17 @@ def test_build_modeling_dataset_rejects_rows_dropped_beyond_warmup() -> None:
         build_modeling_dataset(daily, teu, bts)
 
 
+def test_build_modeling_dataset_rejects_one_row_beyond_warmup() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    first_kept_date = daily["date"].iloc[19]
+    series = bts["series_name"] == "lalb_ships_awaiting"
+    late = bts[series & (bts["avail_date"] > first_kept_date)].copy()
+    late.loc[late.index[0], "avail_date"] = daily["date"].iloc[20]
+    bts = pd.concat([bts[~series], late], ignore_index=True)
+    with pytest.raises(ValueError, match="dropped 21 rows"):
+        build_modeling_dataset(daily, teu, bts)
+
+
 def test_build_modeling_dataset_drops_only_warmup_and_final_rows() -> None:
     daily, teu, bts = _synthetic_inputs()
     df = build_modeling_dataset(daily, teu, bts)
