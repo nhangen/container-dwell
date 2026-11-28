@@ -6,3 +6,8 @@ pytest==9.0.1
 joblib==1.6.0
 scipy==1.18.1
 threadpoolctl==3.8.0
+statsmodels==0.15.0
+patsy==1.0.3
+formulaic==1.2.2
+interface-meta==2.0.1
+wrapt==2.5.2

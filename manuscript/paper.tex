@@ -48,6 +48,7 @@ We integrate five public feeds pulled programmatically via reproducible parsers 
 \textbf{Dataset} & \textbf{Source} & \textbf{Resolution \& Span} & \textbf{Role} \\
 \midrule
 Daily Vessel Activity (PDF) & POLA Wharfinger \citep{pola_vessels_2026} & $225$ bus.\ days (2026-01--11) & Target, anchor, departures, berth days \\
+Annual Activity Summaries (PDF) & POLA (Internet Archive) & $2{,}753$ days (2015-03--2026-11) & Multi-year target history (2025-05--12 gap) \\
 Live Berth Roster (PDF p.\,1) & POLA Wharfinger \citep{pola_vessels_2026} & $16$ vessels (2026-11-25) & Reference stay duration ($4.81$\,d mean) \\
 Alliance Port Rotations (PDF) & POLA Operations \citep{pola_rotations_2026} & Oct 2026 schedule & Documents weekly alliance loop cadence \\
 Monthly Container TEUs & POLA Statistics \citep{pola_teu_2026} & $94$ months (2019-01--2026-10) & Loaded/empty TEU throughput \\
@@ -160,8 +161,53 @@ Three structural mechanisms explain both the gains and the residual floor ($\tex
     \item \textbf{Berth occupancy vs.\ yard box dwell decoupling:} Over the 81-day overlap with daily POLA import container aging (July 20--November 25, 2026) \citep{thedwell_2026}, the 9+ day box dwell share correlates weakly with actual berth count ($r = 0.073$) and shows virtually zero correlation with \texttt{RidgeCV} berth residuals ($r = -0.034$). Berth congestion and terminal yard aging reflect distinct bottlenecks (vessel schedule arrival windows vs.\ inland drayage and on-dock rail take-away).
 \end{itemize}
 
+\section{Multi-Year History and Gap Handling}
+The live daily Wharfinger PDF resets each January and the port's live CMS URLs are Cloudflare-blocked, so multi-year history was recovered from Internet Archive snapshots of the port's annual \emph{Container Vessel Activity Summary} PDFs (2015--2024) plus a May 15, 2025 capture of the daily PDF (2025 Jan--May). This yields $2{,}753$ daily rows spanning 2015-03-17 to 2026-11-25, with one unrecoverable hole (2025-05-16 to 2025-12-31). The archive exposes the 2021 congestion regime in full: mean $16.15$ vessels at berth (max $22$), versus $10.98$ in 2026. Two PDF typographic defects are repaired deterministically (a misprinted date year, `6/5/2009' for 6/5/2019, and a double-dot float `6.8.33').
+
+To prevent a multi-month gap from bridging stale values into features, \texttt{build\_modeling\_dataset} slices the target series at data-hole boundaries: lags and rolling windows are computed only within the last continuous daily block by default, or, in multi-block mode, rows whose lag/rolling windows would span a boundary (and the row whose target spans one) are masked and dropped. SARIMAX is the exception: it is fit to each training fold as one series, so its autoregressive and seasonal state carries across the 2025 hole into the first few post-gap forecasts. Multi-year modeling uses the last fully-covered window 2021-07-30 through 2026-11-24 ($1{,}143$ observations; $1{,}053$ walk-forward eval days across two continuous blocks), bounded below by BTS rail-dwell and LA--LB queue coverage, which begins 2021-07.
+
+\section{SARIMAX Extension and Multi-Year Walk-Forward Results}
+We extend the model zoo with a weekly-seasonal ARIMA, \texttt{SARIMAX}$(1,0,1)\times(1,0,0,5)$ (seasonal period $m=5$ business days), fit by maximum likelihood inside each expanding training fold with the core feature columns as exogenous regressors. The optimizer is capped at $50$ L-BFGS iterations, and $1{,}047$ of the $1{,}053$ multi-year core-feature fits stop at the cap without meeting the convergence tolerance (the per-day flag is recorded in the predictions artifact). With extended features the count is $1{,}051$ of $1{,}053$. Refitting sampled steps at $500$ iterations moved point forecasts by up to about $0.3$ vessels, and most still did not converge, so the SARIMAX parameters, and its narrow edge over \texttt{RidgeCV}, should be read as approximate. Table~\ref{tab:results-multiyear} reports the multi-year walk-forward comparison.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Feature Set} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} & \textbf{Bias} & \textbf{P90 $|e|$} \\
+\midrule
+\textbf{SARIMAX} & \textbf{Core exog; $(1,0,1)\times(1,0,0,5)$} & \textbf{1.52} & \textbf{1.93} & \textbf{0.602} & $+0.00$ & \textbf{3.16} \\
+RidgeCV & Core (Vessel + Schedule) & 1.53 & 1.94 & 0.599 & $-0.06$ & 3.18 \\
+RandomForest & Core (Vessel + Schedule) & 1.56 & 1.97 & 0.584 & $+0.12$ & 3.27 \\
+HistGBR & Core (Vessel + Schedule) & 1.57 & 1.99 & 0.579 & $+0.03$ & 3.32 \\
+\midrule
+Persistence & $y_{t+1} = y_t$ & 1.78 & 2.32 & 0.427 & $+0.00$ & 4.00 \\
+DOW Exp.\ Mean & Target day-of-week mean & 2.80 & 3.50 & $-0.308$ & $-2.15$ & 5.73 \\
+Expanding Mean & Running training mean & 2.83 & 3.52 & $-0.324$ & $-2.15$ & 5.79 \\
+\bottomrule
+\end{tabular}
+\caption{Multi-year expanding-window walk-forward performance ($n_{\text{eval}} = 1{,}053$ business days, 2021-07--2026-11, Core features). Extended exogenous features again add no accuracy.}
+\label{tab:results-multiyear}
+\end{table}
+
+Three findings emerge:
+\begin{enumerate}
+    \item \textbf{More history buys calibration, not point accuracy:} the pooled 2021--2026 window scores better ($R^2 = 0.60$, \texttt{RidgeCV} MAE $1.53$) than the 2026-only window ($R^2 = 0.27$, MAE $1.74$), but the two windows score different days. On the $115$ 2026 eval days scored under both training regimes (identical actuals; persistence MAE $2.30$ in both), multi-year training raises \texttt{RidgeCV} MAE from $1.74$ to $1.83$ and leaves SARIMAX roughly flat ($1.79 \to 1.81$), even though both models' mean under-prediction shrinks; the cause is not identified. It does improve SARIMAX interval coverage on those days, from $81.7\%$ to $87.0\%$. The lower pooled error therefore reflects an easier, higher-variance evaluation window, not better 2026 forecasts.
+    \item \textbf{SARIMAX vs.\ RidgeCV is a statistical tie:} paired t-tests on per-day squared errors across $1{,}053$ eval days give $p = 0.37$ (RidgeCV vs.\ SARIMAX), while SARIMAX beats persistence ($p = 4 \times 10^{-16}$) and the day-of-week mean ($p = 5 \times 10^{-57}$) by margins that survive a Bonferroni correction across the $21$ model pairs. Its edge over \texttt{HistGBR} ($p = 0.03$) does not. These paired t-tests treat days as independent, so the $p$-values are optimistic; a Diebold--Mariano test with HAC errors is the stricter check. Model choice should therefore be driven by operational need---SARIMAX supplies native prediction intervals; RidgeCV trains two orders of magnitude faster and admits arbitrary exogenous features.
+    \item \textbf{Under 2026-only training the ranking inverts:} SARIMAX trails \texttt{RidgeCV} on the 115-day 2026 window when trained on 2026 alone ($1.79$ vs.\ $1.74$ MAE). With multi-year training SARIMAX edges ahead on the same days ($1.81$ vs.\ $1.83$), but because \texttt{RidgeCV} degrades more, not because SARIMAX improves.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{../figures/04_sarimax_intervals.png}
+\caption{Top: SARIMAX walk-forward forecasts with 95\% prediction intervals (2021-12--2026-11; the 2025-05--12 archive gap is unshaded). Bottom left/right: empirical interval coverage by year and by congestion level against the nominal 95\% rate.}
+\label{fig:intervals}
+\end{figure}
+
+\section{Prediction-Interval Calibration}
+SARIMAX state-space forecasts carry native 95\% intervals combining innovation and parameter uncertainty (Figure~\ref{fig:intervals}). Empirical coverage over $1{,}053$ eval days is $90.0\%$ at a mean width of $6.4$ vessels, with balanced misses ($4.9\%$ above, $5.0\%$ below the band; mean overshoot $0.8$ vessels). Calibration is level-dependent: coverage is $97\%$ on normal days (9--12 vessels) but $84\%$ (13--16) and $82\%$ (17+) on surge days, and intervals are narrowest exactly when congestion peaks ($5.2$ vessels at $17+$). The Gaussian innovation assumption under-covers the fat tails of surge-day errors; conformal or quantile-GBDT recalibration conditioned on congestion level is the direct fix and is left to production work.
 \section{Conclusion and Production Roadmap}
-A compact, causally aligned Ridge baseline captures weekly schedule periodicity and multi-day berth persistence well enough to cut forecasting error by roughly one-quarter over naive benchmarks. Closing the remaining $\sim 1.7$-vessel daily MAE requires data sources that public archives currently omit: (1) archiving daily vessel ETDs from page 1 of the Wharfinger PDF (which on November 25, 2026 listed $16$ berthed vessels with a $4.81$-day mean planned stay, but lacks historical snapshots), (2) ingesting AIS/40-NM inbound vessel arrival streams by terminal (APMT, TraPac, WBCT, Yusen, Everport, Fenix), and (3) replacing point predictions with conformal or quantile intervals calibrated for terminal labor and drayage dispatch.
+A compact, causally aligned Ridge baseline captures weekly schedule periodicity and multi-day berth persistence well enough to cut forecasting error by roughly one-quarter over naive benchmarks; over the higher-variance 2021--2026 window the same feature set reaches $R^2 = 0.60$, although on matched 2026 days multi-year training does not improve point accuracy, and SARIMAX adds native 95\% intervals at $90\%$ empirical coverage. Closing the remaining $1.5$--$1.7$-vessel daily MAE ($1.53$ pooled, $1.74$ on 2026) requires data sources that public archives currently omit: (1) archiving daily vessel ETDs from page 1 of the Wharfinger PDF (which on November 25, 2026 listed $16$ berthed vessels with a $4.81$-day mean planned stay, but lacks historical snapshots), (2) ingesting AIS/40-NM inbound vessel arrival streams by terminal (APMT, TraPac, WBCT, Yusen, Everport, Fenix), and (3) conformal or quantile recalibration of surge-day intervals for terminal labor and drayage dispatch. The 2025-05-16--2025-12-31 archive hole can be prevented from recurring by archiving the live daily PDF daily.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

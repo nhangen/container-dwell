@@ -4,19 +4,33 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import warnings
+
 import numpy as np
 import pandas as pd
+from scipy import stats
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import RidgeCV
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 from src.features import CORE_FEATURES, EXTENDED_FEATURES
 
 ARTIFACT_FLOAT_FORMAT = "%.10g"
 
 DOW_LABELS = {0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri"}
+
+MODEL_NAMES = (
+    "Persistence",
+    "ExpandingMean",
+    "DOWMean",
+    "RidgeCV",
+    "HistGBR",
+    "RandomForest",
+    "SARIMAX",
+)
 
 
 def _evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
@@ -28,6 +42,35 @@ def _evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, f
         "bias": float(np.mean(err)),
         "p90_abs_err": float(np.percentile(np.abs(err), 90)),
     }
+
+
+class _SARIMAXModel:
+    """statsmodels SARIMAX wrapped in the sklearn fit/predict interface.
+
+    Order (1,0,1) x (1,0,0,5): weekly seasonality on the 5-business-day cycle,
+    with the walk-forward feature columns as exogenous regressors.
+    """
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> _SARIMAXModel:
+        # Convergence is recorded per fit and reported by the pipeline, so the
+        # per-fit ConvergenceWarning would only repeat it thousands of times.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            self._res = SARIMAX(
+                y.to_numpy(dtype=float),
+                exog=X.to_numpy(dtype=float),
+                order=(1, 0, 1),
+                seasonal_order=(1, 0, 0, 5),
+            ).fit(disp=False, maxiter=50)
+        self.converged = bool(self._res.mle_retvals.get("converged", False))
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            fc = self._res.get_forecast(steps=len(X), exog=X.to_numpy(dtype=float))
+            self.last_ci = np.asarray(fc.conf_int(alpha=0.05))
+            return np.asarray(fc.predicted_mean)
 
 
 def _make_models(random_state: int = 42) -> dict[str, object]:
@@ -45,8 +88,10 @@ def _make_models(random_state: int = 42) -> dict[str, object]:
             n_estimators=150,
             max_depth=5,
             min_samples_leaf=5,
+            n_jobs=-1,
             random_state=random_state,
         ),
+        "SARIMAX": _SARIMAXModel(),
     }
 
 
@@ -79,13 +124,18 @@ def run_walkforward(
         for name, est in _make_models().items():
             est.fit(train_df[feature_cols], train_df["y_next_berth"])
             row_out[name] = float(est.predict(test_row[feature_cols])[0])
+            ci = getattr(est, "last_ci", None)
+            if ci is not None:
+                row_out[f"{name}_lo95"], row_out[f"{name}_hi95"] = ci[0]
+            converged = getattr(est, "converged", None)
+            if converged is not None:
+                row_out[f"{name}_converged"] = converged
         records.append(row_out)
 
     preds = pd.DataFrame(records)
-    model_names = ["Persistence", "ExpandingMean", "DOWMean", "RidgeCV", "HistGBR", "RandomForest"]
     y_true = preds["actual"].to_numpy()
     metrics_rows = []
-    for name in model_names:
+    for name in MODEL_NAMES:
         m = _evaluate_predictions(y_true, preds[name].to_numpy())
         m["model"] = name
         m["n_eval"] = len(preds)
@@ -96,12 +146,50 @@ def run_walkforward(
     return preds, metrics
 
 
+def model_significance(preds: pd.DataFrame) -> pd.DataFrame:
+    """Pair models with paired t-tests on per-day squared and absolute errors.
+
+    Rows are model pairs; each p-value tests whether the pair's mean per-day
+    error (loss differential) differs. Requires >= 2 shared eval days.
+    """
+    models = [c for c in MODEL_NAMES if c in preds.columns]
+    actual = preds["actual"].to_numpy(dtype=float)
+    rows = []
+    for i, a in enumerate(models):
+        for b in models[i + 1 :]:
+            sq_a = (actual - preds[a].to_numpy(dtype=float)) ** 2
+            sq_b = (actual - preds[b].to_numpy(dtype=float)) ** 2
+            t_sq, p_sq = stats.ttest_rel(sq_a, sq_b)
+            ab_a = np.abs(actual - preds[a].to_numpy(dtype=float))
+            ab_b = np.abs(actual - preds[b].to_numpy(dtype=float))
+            t_ab, p_ab = stats.ttest_rel(ab_a, ab_b)
+            rows.append(
+                {
+                    "model_a": a,
+                    "model_b": b,
+                    "mae_a": float(ab_a.mean()),
+                    "mae_b": float(ab_b.mean()),
+                    "t_sq": float(t_sq),
+                    "p_sq": float(p_sq),
+                    "t_abs": float(t_ab),
+                    "p_abs": float(p_ab),
+                    "n": len(preds),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def train_and_evaluate(
     modeling_df: pd.DataFrame,
     artifacts_dir: Path,
     min_train_rows: int = 90,
+    artifact_suffix: str = "",
 ) -> dict[str, pd.DataFrame]:
-    """Evaluate core vs extended feature sets and persist metrics, predictions, and diagnostics."""
+    """Evaluate core vs extended feature sets and persist metrics, predictions, and diagnostics.
+
+    `artifact_suffix` namespaces the output files (e.g. "_multiyear") so the
+    2026-only baseline and a multi-year evaluation can coexist.
+    """
     artifacts_dir.mkdir(parents=True, exist_ok=True)
 
     preds_core, metrics_core = run_walkforward(modeling_df, CORE_FEATURES, min_train_rows)
@@ -147,12 +235,39 @@ def train_and_evaluate(
         .reset_index(drop=True)
     )
 
-    metrics_core.to_csv(artifacts_dir / "metrics.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
-    ablation.to_csv(artifacts_dir / "ablation.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
-    preds_core.to_csv(artifacts_dir / "walkforward_predictions.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
-    preds_ext.to_csv(artifacts_dir / "walkforward_predictions_extended.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
-    dow_breakdown.to_csv(artifacts_dir / "dow_error_breakdown.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
-    coef_df.to_csv(artifacts_dir / "ridge_coefficients.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT)
+    significance = model_significance(preds_core)
+    significance.to_csv(
+        artifacts_dir / f"model_significance{artifact_suffix}.csv",
+        index=False,
+        float_format=ARTIFACT_FLOAT_FORMAT,
+    )
+
+    metrics_core.to_csv(
+        artifacts_dir / f"metrics{artifact_suffix}.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT
+    )
+    ablation.to_csv(
+        artifacts_dir / f"ablation{artifact_suffix}.csv", index=False, float_format=ARTIFACT_FLOAT_FORMAT
+    )
+    preds_core.to_csv(
+        artifacts_dir / f"walkforward_predictions{artifact_suffix}.csv",
+        index=False,
+        float_format=ARTIFACT_FLOAT_FORMAT,
+    )
+    preds_ext.to_csv(
+        artifacts_dir / f"walkforward_predictions_extended{artifact_suffix}.csv",
+        index=False,
+        float_format=ARTIFACT_FLOAT_FORMAT,
+    )
+    dow_breakdown.to_csv(
+        artifacts_dir / f"dow_error_breakdown{artifact_suffix}.csv",
+        index=False,
+        float_format=ARTIFACT_FLOAT_FORMAT,
+    )
+    coef_df.to_csv(
+        artifacts_dir / f"ridge_coefficients{artifact_suffix}.csv",
+        index=False,
+        float_format=ARTIFACT_FLOAT_FORMAT,
+    )
 
     return {
         "metrics": metrics_core,
@@ -160,4 +275,5 @@ def train_and_evaluate(
         "predictions": preds_core,
         "dow_breakdown": dow_breakdown,
         "coefficients": coef_df,
+        "significance": significance,
     }

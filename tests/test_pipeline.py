@@ -10,8 +10,17 @@ import pandas as pd
 import pytest
 
 from src import fetch_data, train_eval
-from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
-from src.fetch_data import parse_pola_daily_vessels_text, parse_pola_teu_table
+from src.features import (
+    CORE_FEATURES,
+    EXTENDED_FEATURES,
+    MAX_REPORTING_GAP_DAYS,
+    build_modeling_dataset,
+)
+from src.fetch_data import (
+    _fix_misprinted_year,
+    parse_pola_daily_vessels_text,
+    parse_pola_teu_table,
+)
 from src.train_eval import run_walkforward
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -80,6 +89,27 @@ def test_parse_pola_daily_vessels_rejects_unparseable_dated_rows() -> None:
     """
     with pytest.raises(ValueError, match="1/5/2026"):
         parse_pola_daily_vessels_text(sample)
+
+
+def test_parse_pola_daily_vessels_tolerates_double_dot_float_typo() -> None:
+    sample = """
+        9/5/2022     0    11     6   6.8    6.83
+        9/6/2022     0    11     6   6.8.33 6.833
+    """
+    df = parse_pola_daily_vessels_text(sample)
+    assert df.loc[1, "avg_days_berth"] == pytest.approx(6.833)
+
+
+def test_fix_misprinted_year_remaps_dates_outside_the_summary_year() -> None:
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["6/4/2019", "6/5/2009", "6/6/2019"]),
+            "vessels_berth": [11, 12, 13],
+        }
+    )
+    fixed = _fix_misprinted_year(df, 2019)
+    assert fixed["date"].tolist() == list(pd.to_datetime(["2019-06-04", "2019-06-05", "2019-06-06"]))
+    assert fixed["vessels_berth"].tolist() == [11, 12, 13]
 
 
 def test_fetch_bts_series_names_the_query_when_it_returns_no_rows(monkeypatch) -> None:
@@ -210,6 +240,53 @@ def test_build_modeling_dataset_drops_only_warmup_and_final_rows() -> None:
     assert df["date"].iloc[-1] == daily["date"].iloc[-2]
 
 
+def test_build_modeling_dataset_ignores_stale_rows_before_a_data_hole() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    stale = daily.iloc[:10].copy()
+    stale["date"] = stale["date"] - pd.Timedelta(days=120)
+    current = daily.iloc[10:]
+    merged = pd.concat([stale, current], ignore_index=True)
+    df = build_modeling_dataset(merged, teu, bts)
+
+    assert (df["date"] >= current["date"].min()).all()
+    assert len(df) == len(current) - 20
+
+
+def test_build_modeling_dataset_keeps_only_rows_after_the_last_of_several_holes() -> None:
+    daily, teu, bts = _synthetic_inputs(n_days=60)
+    daily.loc[10:, "date"] = daily.loc[10:, "date"] + pd.Timedelta(days=14)
+    daily.loc[20:, "date"] = daily.loc[20:, "date"] + pd.Timedelta(days=14)
+    df = build_modeling_dataset(daily, teu, bts)
+
+    assert df["date"].iloc[0] == daily["date"].iloc[20 + 19]
+    assert len(df) == 40 - 20
+
+
+def _two_block_inputs() ->tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    daily, teu, bts = _synthetic_inputs(n_days=80)
+    after = daily.index >= 30
+    daily.loc[after, "date"] = daily.loc[after, "date"] + pd.Timedelta(days=21)
+    return daily, teu, bts
+
+
+def test_build_modeling_dataset_masks_windows_that_bridge_a_data_hole() -> None:
+    daily, teu, bts = _two_block_inputs()
+    df = build_modeling_dataset(daily, teu, bts, continuous_only=False)
+
+    # Block A keeps rows 19-28: warm-up before 19, and row 29's target is in block B.
+    # Block B keeps rows 50-78: rows 30-49 are masked (row 49's window is already clean).
+    expected = pd.concat([daily["date"].iloc[19:29], daily["date"].iloc[50:79]])
+    assert df["date"].tolist() == expected.tolist()
+    assert (df["target_date"] - df["date"]).dt.days.max() <= MAX_REPORTING_GAP_DAYS
+
+
+def test_build_modeling_dataset_rejects_unexplained_drops_across_blocks() -> None:
+    daily, teu, bts = _two_block_inputs()
+    daily.loc[55:74, "avg_days_berth"] = np.nan
+    with pytest.raises(ValueError, match="dropped 61 rows"):
+        build_modeling_dataset(daily, teu, bts, continuous_only=False)
+
+
 def _walkforward_frame(n: int = 16) -> pd.DataFrame:
     dates = pd.bdate_range("2026-03-02", periods=n + 1)
     rng = np.random.default_rng(0)
@@ -239,12 +316,56 @@ class _RecordingModel:
         return np.zeros(len(X))
 
 
+class _IntervalModel:
+    converged = False
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> _IntervalModel:
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        self.last_ci = np.array([[4.0, 9.0]])
+        return np.array([6.0])
+
+
+@pytest.mark.parametrize("converged", [True, False])
+def test_sarimax_model_reports_the_optimizer_convergence_flag(monkeypatch, converged) -> None:
+    class _FakeResult:
+        mle_retvals = {"converged": converged}
+
+    class _FakeSARIMAX:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def fit(self, **kwargs) -> _FakeResult:
+            return _FakeResult()
+
+    monkeypatch.setattr(train_eval, "SARIMAX", _FakeSARIMAX)
+    df = _walkforward_frame()
+    model = train_eval._SARIMAXModel().fit(df[["f"]], df["y_next_berth"])
+    assert model.converged is converged
+
+
+def test_walkforward_records_interval_bounds_and_convergence(monkeypatch) -> None:
+    monkeypatch.setattr(
+        train_eval,
+        "_make_models",
+        lambda: {"RidgeCV": _RecordingModel([]), "SARIMAX": _IntervalModel()},
+    )
+    monkeypatch.setattr(train_eval, "MODEL_NAMES", ("Persistence", "RidgeCV", "SARIMAX"))
+    preds, _ = run_walkforward(_walkforward_frame(), ["f"], min_train_rows=10)
+
+    assert preds["SARIMAX_lo95"].eq(4.0).all()
+    assert preds["SARIMAX_hi95"].eq(9.0).all()
+    assert not preds["SARIMAX_converged"].any()
+    assert "RidgeCV_converged" not in preds.columns
+
+
 def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> None:
     log: list[dict[str, list[int]]] = []
     monkeypatch.setattr(
         train_eval,
         "_make_models",
-        lambda: {name: _RecordingModel(log) for name in ("RidgeCV", "HistGBR", "RandomForest")},
+        lambda: {name: _RecordingModel(log) for name in ("RidgeCV", "HistGBR", "RandomForest", "SARIMAX")},
     )
     df = _walkforward_frame()
     min_train = 10
@@ -252,7 +373,7 @@ def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> Non
 
     assert len(preds) == len(df) - min_train
     assert (metrics["n_eval"] == len(df) - min_train).all()
-    assert len(log) == 3 * (len(df) - min_train)
+    assert len(log) == 4 * (len(df) - min_train)
     for entry in log:
         (test_idx,) = entry["test"]
         assert entry["train"] == list(range(test_idx))
@@ -280,7 +401,10 @@ def test_walkforward_ridge_beats_persistence_on_cached_data() -> None:
     df = build_modeling_dataset(daily, teu, bts)
 
     preds, metrics = run_walkforward(df, CORE_FEATURES, min_train_rows=90)
-    assert np.isfinite(preds[["Persistence", "DOWMean", "RidgeCV", "HistGBR"]].to_numpy()).all()
+    point_cols = ["Persistence", "DOWMean", "RidgeCV", "HistGBR", "SARIMAX"]
+    assert np.isfinite(preds[point_cols + ["SARIMAX_lo95", "SARIMAX_hi95"]].to_numpy()).all()
+    assert (preds["SARIMAX_lo95"] <= preds["SARIMAX"]).all()
+    assert (preds["SARIMAX"] <= preds["SARIMAX_hi95"]).all()
 
     mae_by_model = metrics.set_index("model")["mae"]
     assert mae_by_model["RidgeCV"] < mae_by_model["Persistence"]
