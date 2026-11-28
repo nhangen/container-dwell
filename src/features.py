@@ -74,7 +74,6 @@ def build_modeling_dataset(
     bts_weekly: pd.DataFrame,
     *,
     continuous_only: bool = True,
-    max_structural_drop: int | None = None,
 ) -> pd.DataFrame:
     """Construct leakage-free features for predicting next-business-day vessels_berth.
 
@@ -157,18 +156,13 @@ def build_modeling_dataset(
 
     required = EXTENDED_FEATURES + ["y_next_berth", "target_date"]
     out = df.dropna(subset=required).reset_index(drop=True)
-    # Per block: (LONGEST_WINDOW - 1) rolling warm-up rows, LONGEST_WINDOW - 1 rows
-    # masked at each gap boundary, plus the final row, which has no next-day target.
-    # The extra block's worth of slack absorbs the start-of-coverage rows of the
-    # latest-arriving exogenous series (e.g. LA-LB queue from 2021-07).
+    # Per block: (LONGEST_WINDOW - 1) rolling warm-up rows, plus LONGEST_WINDOW rows
+    # masked after each gap boundary and the row whose target crosses it, plus the
+    # final row, which has no next-day target. The extra block's worth of slack absorbs
+    # the start-of-coverage rows of the latest-arriving exogenous series
+    # (e.g. LA-LB queue from 2021-07).
     structural_drop = (
-        max_structural_drop
-        if max_structural_drop is not None
-        else (
-            LONGEST_WINDOW
-            if continuous_only
-            else LONGEST_WINDOW * (n_blocks + 1)
-        )
+        LONGEST_WINDOW if continuous_only else LONGEST_WINDOW * (n_blocks + 1)
     )
     n_dropped = len(df) - len(out)
     if n_dropped > structural_drop:

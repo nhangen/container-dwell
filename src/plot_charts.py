@@ -9,6 +9,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from src.features import MAX_REPORTING_GAP_DAYS
+
 plt.rcParams.update(
     {
         "figure.facecolor": "white",
@@ -204,7 +206,7 @@ def plot_sarimax_intervals(preds: pd.DataFrame, out_path: Path) -> None:
 
     ax1 = fig.add_subplot(gs[0, :])
     # Break the series at data-hole boundaries so the 2025 gap is not interpolated.
-    brk = df["target_date"].diff().dt.days.gt(6).to_numpy().nonzero()[0]
+    brk = df["target_date"].diff().dt.days.gt(MAX_REPORTING_GAP_DAYS).to_numpy().nonzero()[0]
     starts = np.concatenate(([0], brk))
     ends = np.concatenate((brk, [len(df)]))
     for s, e in zip(starts, ends):

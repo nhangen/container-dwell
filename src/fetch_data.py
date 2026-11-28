@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import html
 import json
 import re
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -78,8 +80,6 @@ def _http_get_bytes(url: str, timeout: int = 30) -> bytes:
 
 def _wayback_pdf_bytes(url: str, attempts: int = 4) -> bytes:
     """Fetch an archived PDF; Wayback nodes intermittently serve HTML interstitials."""
-    import gzip
-
     last: bytes = b""
     for attempt in range(attempts):
         try:

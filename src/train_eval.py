@@ -22,6 +22,16 @@ ARTIFACT_FLOAT_FORMAT = "%.10g"
 
 DOW_LABELS = {0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri"}
 
+MODEL_NAMES = (
+    "Persistence",
+    "ExpandingMean",
+    "DOWMean",
+    "RidgeCV",
+    "HistGBR",
+    "RandomForest",
+    "SARIMAX",
+)
+
 
 def _evaluate_predictions(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
     err = y_true - y_pred
@@ -117,18 +127,9 @@ def run_walkforward(
         records.append(row_out)
 
     preds = pd.DataFrame(records)
-    model_names = [
-        "Persistence",
-        "ExpandingMean",
-        "DOWMean",
-        "RidgeCV",
-        "HistGBR",
-        "RandomForest",
-        "SARIMAX",
-    ]
     y_true = preds["actual"].to_numpy()
     metrics_rows = []
-    for name in model_names:
+    for name in MODEL_NAMES:
         m = _evaluate_predictions(y_true, preds[name].to_numpy())
         m["model"] = name
         m["n_eval"] = len(preds)
@@ -145,11 +146,7 @@ def model_significance(preds: pd.DataFrame) -> pd.DataFrame:
     Rows are model pairs; each p-value tests whether the pair's mean per-day
     error (loss differential) differs. Requires >= 2 shared eval days.
     """
-    models = [
-        c
-        for c in preds.columns
-        if c in {"Persistence", "ExpandingMean", "DOWMean", "RidgeCV", "HistGBR", "RandomForest", "SARIMAX"}
-    ]
+    models = [c for c in MODEL_NAMES if c in preds.columns]
     actual = preds["actual"].to_numpy(dtype=float)
     rows = []
     for i, a in enumerate(models):
