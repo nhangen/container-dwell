@@ -96,10 +96,15 @@ def test_parse_pola_daily_vessels_tolerates_double_dot_float_typo() -> None:
 
 
 def test_fix_misprinted_year_remaps_dates_outside_the_summary_year() -> None:
-    df = pd.DataFrame({"date": pd.to_datetime(["6/5/2019", "6/5/2009", "9/1/2019"])})
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["6/4/2019", "6/5/2009", "6/6/2019"]),
+            "vessels_berth": [11, 12, 13],
+        }
+    )
     fixed = _fix_misprinted_year(df, 2019)
-    assert (fixed["date"] == pd.Timestamp("2019-06-05")).sum() == 2
-    assert fixed["date"].dt.year.eq(2019).all()
+    assert fixed["date"].tolist() == list(pd.to_datetime(["2019-06-04", "2019-06-05", "2019-06-06"]))
+    assert fixed["vessels_berth"].tolist() == [11, 12, 13]
 
 
 def test_fetch_bts_series_names_the_query_when_it_returns_no_rows(monkeypatch) -> None:
