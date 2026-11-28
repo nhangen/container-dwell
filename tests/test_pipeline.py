@@ -10,7 +10,12 @@ import pandas as pd
 import pytest
 
 from src import fetch_data, train_eval
-from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
+from src.features import (
+    CORE_FEATURES,
+    EXTENDED_FEATURES,
+    MAX_REPORTING_GAP_DAYS,
+    build_modeling_dataset,
+)
 from src.fetch_data import (
     _fix_misprinted_year,
     parse_pola_daily_vessels_text,
@@ -245,6 +250,41 @@ def test_build_modeling_dataset_ignores_stale_rows_before_a_data_hole() -> None:
 
     assert (df["date"] >= current["date"].min()).all()
     assert len(df) == len(current) - 20
+
+
+def test_build_modeling_dataset_keeps_only_rows_after_the_last_of_several_holes() -> None:
+    daily, teu, bts = _synthetic_inputs(n_days=60)
+    daily.loc[10:, "date"] = daily.loc[10:, "date"] + pd.Timedelta(days=14)
+    daily.loc[20:, "date"] = daily.loc[20:, "date"] + pd.Timedelta(days=14)
+    df = build_modeling_dataset(daily, teu, bts)
+
+    assert df["date"].iloc[0] == daily["date"].iloc[20 + 19]
+    assert len(df) == 40 - 20
+
+
+def _two_block_inputs() ->tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    daily, teu, bts = _synthetic_inputs(n_days=80)
+    after = daily.index >= 30
+    daily.loc[after, "date"] = daily.loc[after, "date"] + pd.Timedelta(days=21)
+    return daily, teu, bts
+
+
+def test_build_modeling_dataset_masks_windows_that_bridge_a_data_hole() -> None:
+    daily, teu, bts = _two_block_inputs()
+    df = build_modeling_dataset(daily, teu, bts, continuous_only=False)
+
+    # Block A keeps rows 19-28: warm-up before 19, and row 29's target is in block B.
+    # Block B keeps rows 50-78: rows 30-49 have windows reaching back into block A.
+    expected = pd.concat([daily["date"].iloc[19:29], daily["date"].iloc[50:79]])
+    assert df["date"].tolist() == expected.tolist()
+    assert (df["target_date"] - df["date"]).dt.days.max() <= MAX_REPORTING_GAP_DAYS
+
+
+def test_build_modeling_dataset_rejects_unexplained_drops_across_blocks() -> None:
+    daily, teu, bts = _two_block_inputs()
+    daily.loc[55:74, "avg_days_berth"] = np.nan
+    with pytest.raises(ValueError, match="dropped 61 rows"):
+        build_modeling_dataset(daily, teu, bts, continuous_only=False)
 
 
 def _walkforward_frame(n: int = 16) -> pd.DataFrame:
