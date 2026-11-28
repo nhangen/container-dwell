@@ -187,6 +187,80 @@ def plot_error_diagnostics(
     plt.close(fig)
 
 
+def plot_sarimax_intervals(preds: pd.DataFrame, out_path: Path) -> None:
+    """Plot SARIMAX 95% walk-forward intervals plus coverage by year and congestion level."""
+    df = preds.copy()
+    df["target_date"] = pd.to_datetime(df["target_date"])
+    df["inside"] = (df["actual"] >= df["SARIMAX_lo95"]) & (df["actual"] <= df["SARIMAX_hi95"])
+    df["year"] = df["target_date"].dt.year
+    coverage_year = df.groupby("year")["inside"].mean() * 100
+    levels = pd.cut(
+        df["actual"], [0, 8, 12, 16, 100], labels=["<=8", "9-12", "13-16", "17+"]
+    )
+    coverage_level = df.groupby(levels, observed=True)["inside"].mean() * 100
+
+    fig = plt.figure(figsize=(12.5, 8.2), dpi=160)
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.7, 1.0])
+
+    ax1 = fig.add_subplot(gs[0, :])
+    # Break the series at data-hole boundaries so the 2025 gap is not interpolated.
+    brk = df["target_date"].diff().dt.days.gt(6).to_numpy().nonzero()[0]
+    starts = np.concatenate(([0], brk))
+    ends = np.concatenate((brk, [len(df)]))
+    for s, e in zip(starts, ends):
+        seg = df.iloc[s:e]
+        ax1.fill_between(
+            seg["target_date"],
+            seg["SARIMAX_lo95"],
+            seg["SARIMAX_hi95"],
+            color="#93c5fd",
+            alpha=0.5,
+            lw=0,
+            label="SARIMAX 95% Interval" if s == 0 else None,
+        )
+        ax1.plot(
+            seg["target_date"], seg["actual"], color="#0f172a", lw=1.1,
+            label="Actual Vessels at Berth" if s == 0 else None,
+        )
+        ax1.plot(
+            seg["target_date"], seg["SARIMAX"], color="#1d4ed8", lw=1.1,
+            label="SARIMAX Forecast" if s == 0 else None,
+        )
+    cov = df["inside"].mean() * 100
+    ax1.set_title(
+        f"SARIMAX Walk-Forward Forecasts with 95% Prediction Intervals "
+        f"({_month_span(df['target_date'])}, coverage {cov:.0f}%)"
+    )
+    ax1.set_ylabel("Vessels at Berth")
+    ax1.xaxis.set_major_formatter(mdates.DateFormatter("%b %y"))
+    ax1.legend(loc="upper left", ncol=3, frameon=True, facecolor="white")
+
+    ax2 = fig.add_subplot(gs[1, 0])
+    bars = ax2.bar(coverage_year.index.astype(str), coverage_year.values, color="#1d4ed8", width=0.6)
+    ax2.axhline(95.0, color="#dc2626", lw=1.4, linestyle="--", label="Nominal 95%")
+    ax2.set_ylabel("Interval Coverage (%)")
+    ax2.set_title("Coverage by Year")
+    ax2.set_ylim(0, 105)
+    ax2.legend(loc="lower right", frameon=True, facecolor="white", fontsize=8.5)
+    for bar, val in zip(bars, coverage_year.values):
+        ax2.text(bar.get_x() + bar.get_width() / 2, val + 2, f"{val:.0f}", ha="center", fontsize=8.5)
+
+    ax3 = fig.add_subplot(gs[1, 1])
+    n_level = df.groupby(levels, observed=True).size()
+    bars = ax3.bar(coverage_level.index.astype(str), coverage_level.values, color="#059669", width=0.6)
+    ax3.axhline(95.0, color="#dc2626", lw=1.4, linestyle="--", label="Nominal 95%")
+    ax3.set_ylabel("Interval Coverage (%)")
+    ax3.set_title("Coverage by Congestion Level (n = level days)")
+    ax3.set_ylim(0, 105)
+    ax3.legend(loc="lower right", frameon=True, facecolor="white", fontsize=8.5)
+    for bar, val, n in zip(bars, coverage_level.values, n_level.values):
+        ax3.text(bar.get_x() + bar.get_width() / 2, val + 2, f"{val:.0f} (n={n})", ha="center", fontsize=8)
+
+    fig.tight_layout()
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
 def generate_all_charts(
     daily_vessels: pd.DataFrame,
     monthly_teu: pd.DataFrame,
