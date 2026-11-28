@@ -274,7 +274,7 @@ def test_build_modeling_dataset_masks_windows_that_bridge_a_data_hole() -> None:
     df = build_modeling_dataset(daily, teu, bts, continuous_only=False)
 
     # Block A keeps rows 19-28: warm-up before 19, and row 29's target is in block B.
-    # Block B keeps rows 50-78: rows 30-49 have windows reaching back into block A.
+    # Block B keeps rows 50-78: rows 30-49 are masked (row 49's window is already clean).
     expected = pd.concat([daily["date"].iloc[19:29], daily["date"].iloc[50:79]])
     assert df["date"].tolist() == expected.tolist()
     assert (df["target_date"] - df["date"]).dt.days.max() <= MAX_REPORTING_GAP_DAYS
@@ -325,6 +325,24 @@ class _IntervalModel:
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         self.last_ci = np.array([[4.0, 9.0]])
         return np.array([6.0])
+
+
+@pytest.mark.parametrize("converged", [True, False])
+def test_sarimax_model_reports_the_optimizer_convergence_flag(monkeypatch, converged) -> None:
+    class _FakeResult:
+        mle_retvals = {"converged": converged}
+
+    class _FakeSARIMAX:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def fit(self, **kwargs) -> _FakeResult:
+            return _FakeResult()
+
+    monkeypatch.setattr(train_eval, "SARIMAX", _FakeSARIMAX)
+    df = _walkforward_frame()
+    model = train_eval._SARIMAXModel().fit(df[["f"]], df["y_next_berth"])
+    assert model.converged is converged
 
 
 def test_walkforward_records_interval_bounds_and_convergence(monkeypatch) -> None:

@@ -97,7 +97,7 @@ def _print_coverage(preds: pd.DataFrame, label: str) -> None:
     print(
         f"\n=== SARIMAX 95% Prediction Intervals ({label}) ===\n"
         f"  nominal coverage 95%, empirical {inside:.1%}, mean width {width:.2f} vessels\n"
-        f"  {not_converged}/{len(preds)} core-feature fits stopped at maxiter without converging"
+        f"  {not_converged}/{len(preds)} core-feature fits did not converge"
     )
 
 
