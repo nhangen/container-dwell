@@ -316,6 +316,32 @@ class _RecordingModel:
         return np.zeros(len(X))
 
 
+class _IntervalModel:
+    converged = False
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> _IntervalModel:
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        self.last_ci = np.array([[4.0, 9.0]])
+        return np.array([6.0])
+
+
+def test_walkforward_records_interval_bounds_and_convergence(monkeypatch) -> None:
+    monkeypatch.setattr(
+        train_eval,
+        "_make_models",
+        lambda: {"RidgeCV": _RecordingModel([]), "SARIMAX": _IntervalModel()},
+    )
+    monkeypatch.setattr(train_eval, "MODEL_NAMES", ("Persistence", "RidgeCV", "SARIMAX"))
+    preds, _ = run_walkforward(_walkforward_frame(), ["f"], min_train_rows=10)
+
+    assert preds["SARIMAX_lo95"].eq(4.0).all()
+    assert preds["SARIMAX_hi95"].eq(9.0).all()
+    assert not preds["SARIMAX_converged"].any()
+    assert "RidgeCV_converged" not in preds.columns
+
+
 def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> None:
     log: list[dict[str, list[int]]] = []
     monkeypatch.setattr(
@@ -357,7 +383,10 @@ def test_walkforward_ridge_beats_persistence_on_cached_data() -> None:
     df = build_modeling_dataset(daily, teu, bts)
 
     preds, metrics = run_walkforward(df, CORE_FEATURES, min_train_rows=90)
-    assert np.isfinite(preds[["Persistence", "DOWMean", "RidgeCV", "HistGBR"]].to_numpy()).all()
+    point_cols = ["Persistence", "DOWMean", "RidgeCV", "HistGBR", "SARIMAX"]
+    assert np.isfinite(preds[point_cols + ["SARIMAX_lo95", "SARIMAX_hi95"]].to_numpy()).all()
+    assert (preds["SARIMAX_lo95"] <= preds["SARIMAX"]).all()
+    assert (preds["SARIMAX"] <= preds["SARIMAX_hi95"]).all()
 
     mae_by_model = metrics.set_index("model")["mae"]
     assert mae_by_model["RidgeCV"] < mae_by_model["Persistence"]

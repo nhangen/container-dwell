@@ -52,6 +52,8 @@ class _SARIMAXModel:
     """
 
     def fit(self, X: pd.DataFrame, y: pd.Series) -> _SARIMAXModel:
+        # Convergence is recorded per fit and reported by the pipeline, so the
+        # per-fit ConvergenceWarning would only repeat it thousands of times.
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             self._res = SARIMAX(
@@ -60,6 +62,7 @@ class _SARIMAXModel:
                 order=(1, 0, 1),
                 seasonal_order=(1, 0, 0, 5),
             ).fit(disp=False, maxiter=50)
+        self.converged = bool(self._res.mle_retvals.get("converged", False))
         return self
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
@@ -124,6 +127,9 @@ def run_walkforward(
             ci = getattr(est, "last_ci", None)
             if ci is not None:
                 row_out[f"{name}_lo95"], row_out[f"{name}_hi95"] = ci[0]
+            converged = getattr(est, "converged", None)
+            if converged is not None:
+                row_out[f"{name}_converged"] = converged
         records.append(row_out)
 
     preds = pd.DataFrame(records)
