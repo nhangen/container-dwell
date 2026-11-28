@@ -11,7 +11,11 @@ import pytest
 
 from src import fetch_data, train_eval
 from src.features import CORE_FEATURES, EXTENDED_FEATURES, build_modeling_dataset
-from src.fetch_data import parse_pola_daily_vessels_text, parse_pola_teu_table
+from src.fetch_data import (
+    _fix_misprinted_year,
+    parse_pola_daily_vessels_text,
+    parse_pola_teu_table,
+)
 from src.train_eval import run_walkforward
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -80,6 +84,22 @@ def test_parse_pola_daily_vessels_rejects_unparseable_dated_rows() -> None:
     """
     with pytest.raises(ValueError, match="1/5/2026"):
         parse_pola_daily_vessels_text(sample)
+
+
+def test_parse_pola_daily_vessels_tolerates_double_dot_float_typo() -> None:
+    sample = """
+        9/5/2022     0    11     6   6.8    6.83
+        9/6/2022     0    11     6   6.8.33 6.833
+    """
+    df = parse_pola_daily_vessels_text(sample)
+    assert df.loc[1, "avg_days_berth"] == pytest.approx(6.833)
+
+
+def test_fix_misprinted_year_remaps_dates_outside_the_summary_year() -> None:
+    df = pd.DataFrame({"date": pd.to_datetime(["6/5/2019", "6/5/2009", "9/1/2019"])})
+    fixed = _fix_misprinted_year(df, 2019)
+    assert (fixed["date"] == pd.Timestamp("2019-06-05")).sum() == 2
+    assert fixed["date"].dt.year.eq(2019).all()
 
 
 def test_fetch_bts_series_names_the_query_when_it_returns_no_rows(monkeypatch) -> None:
@@ -210,6 +230,18 @@ def test_build_modeling_dataset_drops_only_warmup_and_final_rows() -> None:
     assert df["date"].iloc[-1] == daily["date"].iloc[-2]
 
 
+def test_build_modeling_dataset_ignores_stale_rows_before_a_data_hole() -> None:
+    daily, teu, bts = _synthetic_inputs()
+    stale = daily.iloc[:10].copy()
+    stale["date"] = stale["date"] - pd.Timedelta(days=120)
+    current = daily.iloc[10:]
+    merged = pd.concat([stale, current], ignore_index=True)
+    df = build_modeling_dataset(merged, teu, bts)
+
+    assert (df["date"] >= current["date"].min()).all()
+    assert len(df) == len(current) - 20
+
+
 def _walkforward_frame(n: int = 16) -> pd.DataFrame:
     dates = pd.bdate_range("2026-03-02", periods=n + 1)
     rng = np.random.default_rng(0)
@@ -244,7 +276,7 @@ def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> Non
     monkeypatch.setattr(
         train_eval,
         "_make_models",
-        lambda: {name: _RecordingModel(log) for name in ("RidgeCV", "HistGBR", "RandomForest")},
+        lambda: {name: _RecordingModel(log) for name in ("RidgeCV", "HistGBR", "RandomForest", "SARIMAX")},
     )
     df = _walkforward_frame()
     min_train = 10
@@ -252,7 +284,7 @@ def test_walkforward_trains_only_on_rows_before_the_test_row(monkeypatch) -> Non
 
     assert len(preds) == len(df) - min_train
     assert (metrics["n_eval"] == len(df) - min_train).all()
-    assert len(log) == 3 * (len(df) - min_train)
+    assert len(log) == 4 * (len(df) - min_train)
     for entry in log:
         (test_idx,) = entry["test"]
         assert entry["train"] == list(range(test_idx))

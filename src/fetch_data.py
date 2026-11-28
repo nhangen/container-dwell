@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -23,6 +24,26 @@ POLA_ROTATIONS_PDF_URL = (
     "https://www.portoflosangeles.org/getmedia/"
     "472ff15d-bea9-48bb-aec9-606257a0aae4/"
     "shipping-line-services-and-port-rotations-by-alliance"
+)
+# Annual "Container Vessel Activity Summary" PDFs, only reachable via the Internet Archive
+# (live kentico URLs are Cloudflare-blocked). Timestamps pin each snapshot.
+POLA_ANNUAL_SUMMARY_WAYBACK: dict[int, tuple[str, str]] = {
+    2015: ("20220303093135", "79aeef2f-c3e8-4277-82c3-c5eccc2492e2"),
+    2016: ("20220302020437", "2d907886-b866-4610-9c62-b4171662ddad"),
+    2017: ("20220302020349", "517cbd39-d632-489d-bddf-87750ca1ccb5"),
+    2018: ("20220302020347", "1a8f2a5f-8d5f-4262-a1f8-2de701fc1bda"),
+    2019: ("20220302123602", "a39485f1-46e4-44cd-98ff-d772cb663174"),
+    2020: ("20220303141403", "0d0d0edf-642c-4c36-a19e-17a3ab9f7fbc"),
+    2021: ("20220302020829", "ac55745f-1d72-4b4f-b1c3-8984a3bbee48"),
+    2022: ("20230126223457", "cc5f5153-37b6-4563-bfa3-2b8b55997758"),
+    2023: ("20240807161533", "f936a4b4-7e56-46ad-9c04-b47623eff754"),
+    2024: ("20261029084629", "d4f44790-0ed5-49c8-abfb-5c70386d7135"),
+}
+# Daily container-vessels-in-port PDF snapshotted 2025-05-15 (last Wayback capture of 2025).
+POLA_DAILY_PDF_2025_WAYBACK_URL = (
+    "https://web.archive.org/web/20250515230949id_/"
+    "https://kentico.portoflosangeles.org/getmedia/"
+    "d0e1573d-2242-42fe-9d9d-57ea8bf4fb76/container-vessels-in-port"
 )
 THE_DWELL_BOXDWELL_URL = (
     "https://the-dwell.com/api/v1/series/boxdwell/"
@@ -55,6 +76,28 @@ def _http_get_bytes(url: str, timeout: int = 30) -> bytes:
         return resp.read()
 
 
+def _wayback_pdf_bytes(url: str, attempts: int = 4) -> bytes:
+    """Fetch an archived PDF; Wayback nodes intermittently serve HTML interstitials."""
+    import gzip
+
+    last: bytes = b""
+    for attempt in range(attempts):
+        try:
+            raw = _http_get_bytes(url, timeout=120)
+        except urllib.error.URLError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(20 * (attempt + 1))
+            continue
+        if raw[:2] == b"\x1f\x8b":
+            raw = gzip.decompress(raw)
+        if raw[:4] == b"%PDF":
+            return raw
+        last = raw
+        time.sleep(10)
+    raise RuntimeError(f"Wayback did not return a PDF for {url}; got {len(last)} bytes")
+
+
 def _pdf_bytes_to_text(pdf_bytes: bytes) -> str:
     with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
         tmp.write(pdf_bytes)
@@ -66,6 +109,15 @@ def _pdf_bytes_to_text(pdf_bytes: bytes) -> str:
             check=True,
         )
     return proc.stdout
+
+
+def _parse_loose_float(value: str) -> float:
+    # POLA PDFs contain stray double-dot floats (e.g. '6.8.33' for 6.83-ish averages);
+    # keep the first dot and drop the rest rather than failing the whole year.
+    if value.count(".") > 1:
+        head, _, rest = value.partition(".")
+        value = f"{head}.{rest.replace('.', '')}"
+    return float(value)
 
 
 def parse_pola_daily_vessels_text(text: str) -> pd.DataFrame:
@@ -88,8 +140,8 @@ def parse_pola_daily_vessels_text(text: str) -> pd.DataFrame:
                 "vessels_anchor": int(m.group(2)),
                 "vessels_berth": int(m.group(3)),
                 "vessels_departed": int(m.group(4)),
-                "avg_days_berth": float(m.group(5)),
-                "avg_days_anc_berth": float(m.group(6)),
+                "avg_days_berth": _parse_loose_float(m.group(5)),
+                "avg_days_anc_berth": _parse_loose_float(m.group(6)),
             }
         )
     if unmatched:
@@ -139,6 +191,45 @@ def parse_pola_live_berth_snapshot(text: str) -> pd.DataFrame:
                 }
             )
     return pd.DataFrame(rows)
+
+
+def _fix_misprinted_year(df: pd.DataFrame, summary_year: int) -> pd.DataFrame:
+    # Annual summary PDFs contain a rare misprinted date year (e.g. '6/5/2009' for 6/5/2019);
+    # remap rows whose year cannot belong to the summary year to it.
+    bad = (df["date"].dt.year < 2015) | (df["date"].dt.year > 2026)
+    if bad.any():
+        df.loc[bad, "date"] = df.loc[bad, "date"].apply(
+            lambda ts: ts.replace(year=summary_year)
+        )
+    return df
+
+
+def fetch_pola_historical_vessels() -> pd.DataFrame:
+    """Pull 2015-2025 POLA daily berth counts from archived annual summary PDFs.
+
+    Wayback Machine copies are the only stable source: live kentico.portoflosangeles.org
+    URLs are Cloudflare-blocked and the current daily PDF resets each January. The
+    last available capture of the 2025 daily PDF (May 15, 2025) covers 2025 Jan-May;
+    2025 May-Dec has no surviving public snapshot.
+    """
+    frames = []
+    for summary_year, (ts, guid) in POLA_ANNUAL_SUMMARY_WAYBACK.items():
+        url = (
+            f"https://web.archive.org/web/{ts}id_/"
+            f"https://kentico.portoflosangeles.org/getmedia/{guid}/"
+            f"Port-of-Los-Angeles-Container-Vessel-Activity-Summary-{summary_year}"
+        )
+        text = _pdf_bytes_to_text(_wayback_pdf_bytes(url))
+        df = _fix_misprinted_year(parse_pola_daily_vessels_text(text), summary_year)
+        frames.append(df)
+    text_2025 = _pdf_bytes_to_text(_wayback_pdf_bytes(POLA_DAILY_PDF_2025_WAYBACK_URL))
+    frames.append(parse_pola_daily_vessels_text(text_2025))
+    return (
+        pd.concat(frames, ignore_index=True)
+        .drop_duplicates("date")
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
 
 
 def _clean_numeric_cell(raw: str) -> float | None:
@@ -272,6 +363,13 @@ def fetch_all_data(data_dir: Path) -> dict[str, pd.DataFrame]:
     vessels_text = _pdf_bytes_to_text(_http_get_bytes(POLA_VESSELS_PDF_URL))
     daily_vessels = parse_pola_daily_vessels_text(vessels_text)
     live_berth = parse_pola_live_berth_snapshot(vessels_text)
+    historical_vessels = fetch_pola_historical_vessels()
+    daily_vessels = (
+        pd.concat([historical_vessels, daily_vessels], ignore_index=True)
+        .drop_duplicates("date")
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
     monthly_teu = fetch_pola_monthly_teus(2019, 2026)
     bts_weekly = fetch_bts_weekly_indicators()
     box_dwell = fetch_the_dwell_box_dwell()
