@@ -15,7 +15,7 @@ This repo forecasts how many container vessels will sit at berth at the Port of 
 
 - **The weekly carrier-alliance cycle drives accuracy.** Mondays and Tuesdays average about 9.1 vessels at berth, and Wednesday through Friday average 11.9 to 12.7. Persistence swings badly across those turns, and RidgeCV tracks both the level and the weekly phase.
 - **Macro and inland feeds add nothing at a one-day horizon.** Lagged monthly TEUs, national vessel capacity, and rail dwell raise RidgeCV RMSE from 2.17 to 2.22. Their publication lag turns them into step functions.
-- **SARIMAX and RidgeCV tie over five years** (paired t-test, p = 0.37). SARIMAX adds 95% prediction intervals, which cover 90.0% of days: 97% on normal days and 82% on surge days of 17 or more vessels.
+- **SARIMAX and RidgeCV tie over five years** (paired t-test, p = 0.37). SARIMAX adds 95% prediction intervals, which cover 90.0% of days. Coverage is 97% on days with 9 to 12 vessels but only 82% at 17 or more.
 - **Fridays carry the largest bias.** Friday forecasts run 1.14 vessels low during the August to November peak.
 
 > [!NOTE]
@@ -120,9 +120,9 @@ The run spans 1,143 observations in two continuous daily blocks. Rows whose lags
 ## Caveats
 
 - **Pooled multi-year error flatters history.** Trained on multi-year data, RidgeCV MAE on the 2026 test days rises from 1.74 to 1.83, and SARIMAX holds roughly flat (1.79 to 1.81). The lower pooled MAE mostly reflects an easier, higher-variance window.
-- **Most SARIMAX fits do not converge.** Fits stop at 50 L-BFGS iterations, and 1,047 of 1,053 core-feature fits do not converge (see the `SARIMAX_converged` column). Refits at 500 iterations moved forecasts by up to about 0.3 vessels, so treat its parameters and its narrow edge over RidgeCV as approximate.
+- **Most SARIMAX fits do not converge.** Fits are capped at 50 L-BFGS iterations, and 1,047 of 1,053 core-feature fits do not converge (see the `SARIMAX_converged` column). The extended-feature run fails on 1,051 of 1,053, and no 2026-only fit converges. Refits at 500 iterations moved forecasts by up to about 0.3 vessels, and most still did not converge. Treat its parameters and its narrow edge over RidgeCV as approximate.
 - **The p-values are optimistic.** The paired t-tests treat days as independent. SARIMAX still beats persistence (p = 4e-16) and the day-of-week mean (p = 5e-57) after a Bonferroni correction across 21 pairs, but its edge over HistGBR (p = 0.03) does not survive. A Diebold-Mariano test with HAC errors is the stricter check.
-- **Intervals under-cover surges.** Coverage falls to 84% on days with 13 to 16 vessels and 82% at 17 or more, because Gaussian errors miss fat-tailed peaks.
+- **Intervals under-cover both tails.** Coverage is 97% on days with 9 to 12 vessels. It falls to 85% on quiet days of 8 or fewer, 84% at 13 to 16, and 82% at 17 or more, because Gaussian errors miss fat tails.
 - **SARIMAX state crosses the 2025 gap.** It fits the training rows as one series, so its AR and seasonal state carries into the first few forecasts after the hole.
 
 ## Next steps
