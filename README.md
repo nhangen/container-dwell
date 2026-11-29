@@ -10,13 +10,13 @@ This repo forecasts how many container vessels will sit at berth at the Port of 
 
 | Test window | Best model | MAE (vessels) | Compared with persistence |
 | --- | --- | ---: | --- |
-| 2026, 115 business days | RidgeCV, core features | 1.74 | 24.3% lower (2.30) |
+| 2026, 115 business days | RidgeCV | 1.74 | 24.3% lower (2.30) |
 | 2021–2026, 1,053 days | SARIMAX, core features | 1.52 | 14.6% lower (1.78) |
 
-- **The weekly carrier-alliance cycle drives accuracy.** Mondays and Tuesdays average about 9.1 vessels at berth, and Wednesday through Friday average 11.9 to 12.7. Persistence swings badly across those turns, and RidgeCV tracks both the level and the weekly phase.
+- **The weekly carrier-alliance cycle drives accuracy.** Mondays and Tuesdays averaged about 9.1 vessels at berth in 2026, and Wednesday through Friday averaged 11.9 to 12.7. Persistence swings badly across those turns, and RidgeCV tracks both the level and the weekly phase.
 - **Macro and inland feeds add nothing at a one-day horizon.** Lagged monthly TEUs, national vessel capacity, and rail dwell raise RidgeCV RMSE from 2.17 to 2.22. Their publication lag turns them into step functions.
 - **SARIMAX and RidgeCV tie over five years** (paired t-test, p = 0.37). SARIMAX adds 95% prediction intervals, which cover 90.0% of days. Coverage is 97% on days with 9 to 12 vessels but only 82% at 17 or more.
-- **Fridays carry the largest bias.** Friday forecasts run 1.14 vessels low during the August to November peak.
+- **Fridays carry the largest bias.** Friday forecasts run 1.14 vessels low across the June to November test window.
 
 > [!NOTE]
 > The multi-year MAE is not a like-for-like gain from extra history. RidgeCV scores 1.83 on the same 115 days of 2026 when trained on multi-year data, against 1.74 when trained on 2026 alone. The extra history mainly improves SARIMAX interval coverage on those days (81.7% to 87.0%). See [Caveats](#caveats).
@@ -57,13 +57,13 @@ Two common congestion proxies broke during the study window, but berth count did
 | Dataset | Window | Use |
 | --- | --- | --- |
 | [POLA daily container vessel activity](https://www.portoflosangeles.org/business/supply-chain/ships) | 225 business days, 2026-01-02 to 2026-11-25 | Target, anchor count, departures, berth dwell, live 16-vessel roster |
-| [POLA annual activity summaries](https://www.portoflosangeles.org/business/supply-chain/ships), via Internet Archive | 2,753 daily rows, 2015-03-17 to 2026-11-25 | Multi-year history (2021 peak: mean 16.2, max 22) |
+| [POLA annual activity summaries](https://www.portoflosangeles.org/business/supply-chain/ships), via Internet Archive | 2015-03-17 to 2025-05-15 (2,753 daily rows with the live 2026 PDF) | Multi-year history (2021 peak: mean 16.2, max 22) |
 | [POLA shipping line rotations](https://www.portoflosangeles.org/business/supply-chain/ships) | October 2026 schedule | Explains the weekly alliance cycle |
 | [POLA monthly TEU statistics](https://www.portoflosangeles.org/business/statistics/container-statistics) | 94 months, 2019-01 to 2026-10 | Loaded imports and exports, empty exports, total TEUs |
 | [BTS supply chain indicators](https://data.transportation.gov/d/y5ut-ibwt) | Weekly, 2019-01 to 2026-11 | Vessel TEU capacity, ships awaiting berth, Barstow and West Colton rail dwell |
 | [The Dwell import box dwell](https://the-dwell.com/boxdwell/los-angeles-import-containers) | 81 business days, 2026-07-20 to 2026-11-25 | Share of boxes at 9+ days, used to check residuals |
 
-The current daily PDF resets each January, and live archive URLs block automated requests, so earlier years come from `web.archive.org`. No public snapshot covers 2025-05-16 to 2025-12-31.
+The current daily PDF resets each January, and the port's live site blocks automated requests, so earlier years come from `web.archive.org`. No public snapshot covers 2025-05-16 to 2025-12-31.
 
 ## Method
 
@@ -73,7 +73,7 @@ The modeling table holds 205 days (features from 2026-01-30 to 2026-11-24, targe
 - **Weekly BTS series** carry a 7-day lag (3 days for MARAD queue counts) before the backward join.
 - **Zero-departure days** report `avg_days_berth = 0`, so `dwell_roll5` masks them before averaging.
 
-The **core set** has 21 features: current berth, anchor, departure, and dwell values; berth lags 1, 2, 3, and 5; departure lags 1 and 2; 5- and 20-day rolling means; and target weekday flags plus `next_gap_days` for Monday reports that absorb weekend departures. The **extended set** adds `loaded_imports_teu`, `empty_export_share`, `us_vessel_teu_cap`, `barstow_bnsf_dwell_hrs`, and `lalb_ships_awaiting`.
+The **core set** has 21 features: current berth, anchor, departure, and dwell values; berth lags 1, 2, 3, and 5; departure lags 1 and 2; 5-day rolling means of berth, anchor, departure, and dwell, plus a 20-day berth mean; and target weekday flags plus `next_gap_days` for Monday reports that absorb weekend departures. The **extended set** adds `loaded_imports_teu`, `empty_export_share`, `us_vessel_teu_cap`, `barstow_bnsf_dwell_hrs`, and `lalb_ships_awaiting`.
 
 Validation uses an expanding window with a 90-day minimum and scores the last 115 business days (2026-06-11 to 2026-11-25). RidgeCV picks its L2 penalty inside each training fold.
 
@@ -119,7 +119,7 @@ The run spans 1,143 observations in two continuous daily blocks. Rows whose lags
 
 ## Caveats
 
-- **Pooled multi-year error flatters history.** Trained on multi-year data, RidgeCV MAE on the 2026 test days rises from 1.74 to 1.83, and SARIMAX holds roughly flat (1.79 to 1.81). The lower pooled MAE mostly reflects an easier, higher-variance window.
+- **Pooled multi-year error flatters history.** Trained on multi-year data, RidgeCV MAE on the 2026 test days rises from 1.74 to 1.83, and SARIMAX holds roughly flat (1.79 to 1.80). The lower pooled MAE mostly reflects an easier, higher-variance window.
 - **Most SARIMAX fits do not converge.** Fits are capped at 50 L-BFGS iterations, and 1,047 of 1,053 core-feature fits do not converge (see the `SARIMAX_converged` column). The extended-feature run fails on 1,051 of 1,053, and no 2026-only fit converges. Refits at 500 iterations moved forecasts by up to about 0.3 vessels, and most still did not converge. Treat its parameters and its narrow edge over RidgeCV as approximate.
 - **The p-values are optimistic.** The paired t-tests treat days as independent. SARIMAX still beats persistence (p = 4e-16) and the day-of-week mean (p = 5e-57) after a Bonferroni correction across 21 pairs, but its edge over HistGBR (p = 0.03) does not survive. A Diebold-Mariano test with HAC errors is the stricter check.
 - **Intervals under-cover both tails.** Coverage is 97% on days with 9 to 12 vessels. It falls to 85% on quiet days of 8 or fewer, 84% at 13 to 16, and 82% at 17 or more, because Gaussian errors miss fat tails.
@@ -127,7 +127,7 @@ The run spans 1,143 observations in two continuous daily blocks. Rows whose lags
 
 ## Next steps
 
-1. **Archive vessel departure schedules.** The daily PDF shows a live roster (mean scheduled stay 4.81 days) but keeps no history. Daily archiving, or AIS arrival data inside 40 nautical miles, would target the remaining 1.7-vessel arrival error.
+1. **Archive vessel departure schedules.** The daily PDF shows a live roster (mean scheduled stay 4.81 days) but keeps no history. Daily archiving, or inbound AIS arrival data out to 40 nautical miles, would target the remaining 1.7-vessel arrival error.
 2. **Model the Monday batch.** Wharfinger reports fold Friday-evening through Sunday departures into Monday (9 to 13 departures against 0 to 4 midweek).
 3. **Extend training to 2015.** The extended features need BTS rail and queue data, which starts in July 2021. Archiving the live PDF before each year-end prevents another gap.
 4. **Calibrate intervals by regime.** Conformal or quantile-GBDT intervals would fix surge-day overconfidence.
