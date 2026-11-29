@@ -37,7 +37,9 @@ jobs:
         run: python3 run_pipeline.py --skip-fetch
 
       - name: Check regenerated artifacts match the committed copies
-        run: git diff --exit-code -- artifacts data/modeling_dataset.csv
+        run: |
+          git diff --exit-code -- data/modeling_dataset.csv
+          python3 scripts/check_artifacts.py
 
       - name: Run unit and causal-alignment tests
         run: pytest -q
