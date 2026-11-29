@@ -6,9 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-lint:
-    runs-on: ubuntu-latest
+    # Fork PRs would run untrusted code on the self-hosted runner.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: local-ci-1b3012ba94340acf
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,7 +37,9 @@ jobs:
         run: python3 run_pipeline.py --skip-fetch
 
       - name: Check regenerated artifacts match the committed copies
-        run: git diff --exit-code -- artifacts data/modeling_dataset.csv
+        run: |
+          git diff --exit-code -- data/modeling_dataset.csv
+          python3 scripts/check_artifacts.py
 
       - name: Run unit and causal-alignment tests
         run: pytest -q
