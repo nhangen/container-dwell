@@ -26,11 +26,11 @@ This repo forecasts how many container vessels will sit at berth at the Port of 
 ## Quick start
 
 ```bash
-pip install -r requirements.txt   # also needs poppler (pdftotext) to parse Port of LA PDFs
+pip install -r requirements.txt   # a live refetch also needs poppler (pdftotext)
 
-python3 run_pipeline.py                               # fetch data, build features, evaluate, plot
-python3 run_pipeline.py --skip-fetch                  # rerun from cached CSVs in data/
-python3 run_pipeline.py --skip-fetch --multiyear-eval # add the 2021–2026 run (*_multiyear artifacts)
+python3 run_pipeline.py --skip-fetch                  # reproduce the results below from cached data/
+python3 run_pipeline.py --skip-fetch --multiyear-eval # add the 2021–2026 run (long; *_multiyear artifacts)
+python3 run_pipeline.py                               # refetch live feeds; overwrites data/ and artifacts/
 pytest -q                                             # unit and leakage tests
 ```
 
