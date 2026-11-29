@@ -15,8 +15,9 @@ This repo forecasts how many container vessels will sit at berth at the Port of 
 
 - **The weekly carrier-alliance cycle drives accuracy.** Mondays and Tuesdays averaged about 9.1 vessels at berth in 2026, and Wednesday through Friday averaged 11.9 to 12.7. Persistence swings badly across those turns, and RidgeCV tracks both the level and the weekly phase.
 - **Macro and inland feeds add nothing at a one-day horizon.** Lagged monthly TEUs, national vessel capacity, and rail dwell raise RidgeCV RMSE from 2.17 to 2.22. Their publication lag turns them into step functions.
-- **SARIMAX and RidgeCV tie over five years** (paired t-test, p = 0.37). SARIMAX adds 95% prediction intervals, which cover 90.0% of days. Coverage is 97% on days with 9 to 12 vessels but only 82% at 17 or more.
+- **SARIMAX and RidgeCV tie over five years** (paired t-test, p = 0.37), so choose SARIMAX for intervals and RidgeCV for speed. SARIMAX adds 95% prediction intervals, which cover 90.0% of days. Coverage is 97% on days with 9 to 12 vessels but only 82% at 17 or more.
 - **Fridays carry the largest bias.** Friday forecasts run 1.14 vessels low across the June to November test window.
+- **Yard congestion is a separate problem.** The share of import boxes dwelling 9+ days barely correlates with berth residuals (r = −0.034 over 81 days).
 
 > [!NOTE]
 > The multi-year MAE is not a like-for-like gain from extra history. RidgeCV scores 1.83 on the same 115 days of 2026 when trained on multi-year data, against 1.74 when trained on 2026 alone. The extra history mainly improves SARIMAX interval coverage on those days (81.7% to 87.0%). See [Caveats](#caveats).
@@ -92,13 +93,14 @@ Validation uses an expanding window with a 90-day minimum and scores the last 11
 | Day-of-week mean | Baseline | 2.28 | 2.77 | −0.182 | +1.67 | 4.44 |
 | Persistence | Baseline | 2.30 | 2.95 | −0.345 | +0.02 | 5.00 |
 | Expanding mean | Baseline | 2.42 | 3.05 | −0.430 | +1.63 | 5.07 |
+| SARIMAX | Core | 1.79 | 2.26 | 0.212 | +0.50 | 3.96 |
 
 </details>
 
 <details>
 <summary>2021–2026 walk-forward, 1,053 evaluation days</summary>
 
-The run spans 1,143 observations in two continuous daily blocks. Rows whose lags would bridge a data gap are masked.
+The run spans 1,143 observations in two continuous daily blocks. Rows whose lags would bridge a data gap are masked. The 2026 run uses only the last continuous block (`continuous_only=True`), and lag construction trims its 225 days to 205 rows.
 
 | Model | Features | MAE | RMSE | R² | Bias | P90 abs. error |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
