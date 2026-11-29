@@ -4,7 +4,7 @@
 
 This repo forecasts how many container vessels will sit at berth at the Port of Los Angeles on the next business day (`vessels_berth`). It uses only public feeds: Port of LA operational reports, monthly TEU statistics, and Bureau of Transportation Statistics (BTS) freight indicators. The pipeline lags each feature to the date its source publishes it, so the walk-forward test sees no future data.
 
-**Read more:** [slide deck](https://claude.ai/artifact/KMHS3w91NfpDuwQiwP7fkd) · [technical note (PDF)](manuscript/paper.pdf) · [LaTeX source](manuscript/paper.tex) · [result CSVs](artifacts/)
+**Read more:** [technical note (PDF)](manuscript/paper.pdf) · [LaTeX source](manuscript/paper.tex) · [result CSVs](artifacts/)
 
 ## Results at a glance
 
