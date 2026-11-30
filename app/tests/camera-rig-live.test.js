@@ -1,17 +1,33 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import * as THREE from 'three';
-import { createCameraRig, MIN_CAMERA_Y } from '../src/scene/cameraRig.js';
+import { createCameraRig, dockCenter, MIN_CAMERA_Y } from '../src/scene/cameraRig.js';
 import { viewPose, QUAY_POSE } from '../src/scene/environment.js';
+import { buildTerminals } from '../src/scene/terminals.js';
+import { createRng } from '../src/scene/rng.js';
+import * as PM from '../src/scene/models.js';
+
+function realBerths() {
+  const scene = new THREE.Scene();
+  const std = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const add = (geo, mat, x = 0, y = 0, z = 0, parent = scene) => {
+    const o = new THREE.Mesh(geo, mat);
+    o.position.set(x, y, z);
+    parent.add(o);
+    return o;
+  };
+  const lampM = new THREE.MeshBasicMaterial();
+  return buildTerminals(scene, PM.mats(), std, add, createRng(7), [], lampM).berthSlots;
+}
 
 const BOUNDS = { minX: 0, maxX: 400, minZ: 0, maxZ: 4000 };
 const rigs = [];
 
-function makeRig(opts = {}) {
+function makeRig(opts = {}, bounds = BOUNDS) {
   const camera = new THREE.PerspectiveCamera(38, 1.6, 1, 90000);
   const sun = new THREE.DirectionalLight();
   const env = { camera, sun, sunDir: new THREE.Vector3(1, 1, 0).normalize() };
-  const rig = createCameraRig(env, document.createElement('canvas'), { bounds: BOUNDS, ...opts });
+  const rig = createCameraRig(env, document.createElement('canvas'), { bounds, ...opts });
   rigs.push(rig);
   return { rig, camera, sun };
 }
@@ -38,7 +54,31 @@ describe('camera rig resolved poses', () => {
   });
 });
 
+describe('camera rig on the real harbor layout', () => {
+  const dock = dockCenter(realBerths());
+
+  it('centers between the YUSEN and EVERPORT berths on the main quay', () => {
+    dock.center.forEach((v, i) => expect(v).toBeCloseTo([141, 0, 1550][i], 0));
+  });
+
+  it.each(['harbor', 'quay'])('lands the %s view on its declared pose', (view) => {
+    const { rig, camera } = makeRig({}, dock.bounds);
+    const pose = viewPose(view, dock.center);
+    rig.setPose(pose.pos, pose.lookAt);
+    for (let i = 0; i < 20; i++) rig.update();
+    near(camera.position.toArray(), pose.pos);
+    near(rig.controls.target.toArray(), pose.lookAt);
+  });
+});
+
 describe('camera rig limits', () => {
+  it('stops orbiting at 1.53 rad from vertical, just above the horizon', () => {
+    const { rig, camera } = makeRig();
+    rig.setPose([200, 0.5, 2600], [200, 0, 2000]);
+    const offset = camera.position.clone().sub(rig.controls.target);
+    expect(Math.asin(offset.y / offset.length())).toBeCloseTo(Math.PI / 2 - 1.53, 6);
+  });
+
   it('moves the camera with a clamped target so the view direction is kept', () => {
     const { rig, camera } = makeRig({ margin: 100 });
     rig.setPose([9000, 600, 2000], [8800, 0, 2000]);
@@ -70,6 +110,7 @@ describe('camera rig sun', () => {
     const { rig, sun } = makeRig();
     rig.setPose([200, 2000, 2000], [200, 0, 2000]);
     near(sun.target.position.toArray(), [200, 0, 2000]);
+    near(sun.position.toArray(), new THREE.Vector3(200, 0, 2000).addScaledVector(new THREE.Vector3(1, 1, 0).normalize(), 6000).toArray());
     expect(sun.shadow.camera.left).toBeCloseTo(-1800, 6);
     rig.setPose([200, 2010, 2000], [200, 0, 2000]);
     expect(sun.shadow.camera.left).toBeCloseTo(-1800, 6);
