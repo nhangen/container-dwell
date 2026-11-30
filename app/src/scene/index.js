@@ -51,19 +51,24 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
   ];
 
   const packs = {};
-  await Promise.all([
-    ...PLACE.map(async ([n, x, y, z, ry]) => {
-      const g = await loadGLBScene(`/models/sliced/${n}.glb`);
-      g.position.set(x, y, z);
-      g.rotation.y = ry;
-      scene.add(g);
-    }),
-    ...[...NAMES40, ...NAMES20].map(async (n) => {
-      const p = (await loadGLB(`/models/glb/${n}.glb`))[0];
-      p.tint = avgColor(p.material.map);
-      packs[n] = p;
-    }),
-  ]);
+  try {
+    await Promise.all([
+      ...PLACE.map(async ([n, x, y, z, ry]) => {
+        const g = await loadGLBScene(`/models/sliced/${n}.glb`);
+        g.position.set(x, y, z);
+        g.rotation.y = ry;
+        scene.add(g);
+      }),
+      ...[...NAMES40, ...NAMES20].map(async (n) => {
+        const p = (await loadGLB(`/models/glb/${n}.glb`))[0];
+        p.tint = avgColor(p.material.map);
+        packs[n] = p;
+      }),
+    ]);
+  } catch (err) {
+    renderer.dispose();
+    throw err;
+  }
 
   buildYardContainers(scene, yardStacks, packs, camera, rnd);
   const shipMgr = createDockedShips(scene, berthSlots, M, rnd);
