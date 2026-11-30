@@ -184,21 +184,23 @@ describe('date picker wired to live panel updates', () => {
     picker.dispatchEvent(new Event('change'));
   }
 
-  it('shows the replay day a skipped date snapped to, even while focused', () => {
+  it('keeps the typed date while focused, then shows the snapped replay day on blur', () => {
     const { root, state } = liveSetup();
     const picker = root.querySelector('#date-picker');
     pick(picker, '2026-06-13');
     expect(state.dayIndex).toBe(1);
     expect(state.speed).toBe(0);
-    expect(document.activeElement).toBe(picker);
+    expect(picker.value).toBe('2026-06-13');
+    picker.blur();
     expect(picker.value).toBe('2026-06-12');
   });
 
-  it('clamps a full date outside the window to its first day and shows it', () => {
+  it('clamps a full date outside the window to its first day and shows it on blur', () => {
     const { root, state } = liveSetup();
     const picker = root.querySelector('#date-picker');
     pick(picker, '2025-01-01');
     expect(state.dayIndex).toBe(0);
+    picker.blur();
     expect(picker.value).toBe('2026-06-11');
   });
 

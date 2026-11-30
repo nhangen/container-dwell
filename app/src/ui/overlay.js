@@ -245,6 +245,8 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
   const btnOff = 'background: rgba(220,232,245,0.05); border: 1px solid rgba(220,232,245,0.16); color: #f5f8fb;';
   el.restartBtn.setAttribute('style', `${keyBase} min-width: 44px; ${btnOff}`);
 
+  let shownDate = '';
+
   function updatePanels(state) {
     const day = replayData.days[state.dayIndex];
     const maxV = replayData.maxBerths;
@@ -327,7 +329,8 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     el.sarimaxCoverage.innerHTML = `Held on <b style="color: #f5f8fb;">${Math.round(replayData.sarimaxCoverage * 100)}%</b> of days, short of its 95% goal.`;
 
     const curSp = SPEED_DEFS.find((s) => s.v === state.speed) || SPEED_DEFS[1];
-    if (document.activeElement !== el.datePicker) el.datePicker.value = day.targetDate;
+    shownDate = day.targetDate;
+    if (document.activeElement !== el.datePicker) el.datePicker.value = shownDate;
     el.speedDesc.textContent = curSp.desc;
     syncButtons(
       el.speedBtns,
@@ -443,7 +446,10 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     if (idx < 0) return;
     onSelectSpeed(0);
     onSelectDay(idx);
-    el.datePicker.value = replayData.days[idx].targetDate;
+  });
+  // Writing the snapped date back while the field has focus scrambles Chrome's segment-by-segment typing.
+  el.datePicker.addEventListener('blur', () => {
+    el.datePicker.value = shownDate;
   });
 
   return { updatePanels, updateTags };
