@@ -10,7 +10,6 @@ export function assignBerths(dayIndex, actual, maxBerths = MAX_BERTHS) {
   const count = Math.max(0, Math.min(maxBerths, Math.round(actual)));
   const rng = createRng(1000 + (dayIndex + 1) * 7919);
   const berths = Array.from({ length: maxBerths }, (_, i) => i + 1);
-  // Fisher-Yates shuffle using seeded PRNG
   for (let i = berths.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     const tmp = berths[i];

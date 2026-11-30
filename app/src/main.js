@@ -130,11 +130,9 @@ async function init() {
     else if (e.key === '2') selectView('quay');
   });
 
-  // Render initial UI immediately
   overlay.updatePanels(state);
   refreshTags();
 
-  // Initialize WebGL2 3D scene
   let fallbackReason = 'WebGL2 unavailable';
   try {
     sceneApi = await createHarborScene(canvas, {
@@ -156,7 +154,6 @@ async function init() {
     refreshTags();
   }
 
-  // Main animation loop with FPS monitor for < 20 fps over 3 seconds fallback
   let lastTs = performance.now();
   let lowFpsSec = 0;
 
@@ -178,7 +175,6 @@ async function init() {
     }
 
     if (state.speed > 0) {
-      // Scale motion speed and advance replay days at 1, 3, or 10 days/sec
       const motionScale = state.speed === 1 ? 1 : state.speed === 3 ? 1.5 : 2.5;
       simTime += rawDt * motionScale;
       dayAccum += rawDt * state.speed;

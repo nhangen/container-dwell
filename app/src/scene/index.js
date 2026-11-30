@@ -42,7 +42,6 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
   // Set initial camera before yard/lamp distance sorting
   setCameraView(env, initialView);
 
-  // Load GLB assets from /models/
   const PLACE = [
     ['aberfan', -320, -8, 3420, Math.PI / 2 - 0.08],
     ['carola', -128, -1.6, 1900, 0.15],
@@ -85,7 +84,6 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
     QUAY,
   });
 
-  // Render initial frame at t=0
   updateMotion(0);
   renderer.render(scene, camera);
 

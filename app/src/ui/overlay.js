@@ -271,7 +271,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
       }),
     );
 
-    // Surge banner & vignette
     el.surgeVignette.style.display = isSurge ? 'block' : 'none';
     el.surgeBanner.style.display = isSurge ? 'block' : 'none';
     if (isSurge) {
@@ -283,7 +282,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     }
     el.legendModel.textContent = selModel.id;
 
-    // Right berth card
     const accent = isSurge ? '#ff2e4c' : '#29d9ff';
     el.berthCard.style.borderColor = isSurge ? 'rgba(255,46,76,0.65)' : 'rgba(220,232,245,0.16)';
     el.berthCard.style.background = isSurge
@@ -298,7 +296,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     el.statDwell.textContent = day.avgDaysAtBerth.toFixed(1);
     el.statRoll20.textContent = day.roll20 === null ? '—' : day.roll20.toFixed(1);
 
-    // SARIMAX 95% range
     const lo = Math.max(0, day.sarimaxLo95);
     const hi = Math.min(maxV, day.sarimaxHi95);
     const inRange = actual >= day.sarimaxLo95 && actual <= day.sarimaxHi95;
@@ -313,7 +310,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     el.sarimaxRangeText.textContent = `${day.sarimaxLo95.toFixed(1)} to ${day.sarimaxHi95.toFixed(1)}`;
     el.sarimaxCoverage.innerHTML = `Held on <b style="color: #f5f8fb;">${Math.round(replayData.sarimaxCoverage * 100)}%</b> of days, short of its 95% goal.`;
 
-    // Speed controls
     const curSp = SPEED_DEFS.find((s) => s.v === state.speed) || SPEED_DEFS[1];
     el.speedDate.textContent = formatShortDate(day.targetDate);
     el.speedDesc.textContent = curSp.desc;
@@ -329,7 +325,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
       }),
     );
 
-    // Last two weeks (trailing 10 business days)
     el.weekModel.textContent = selModel.id;
     const startIdx = Math.max(0, state.dayIndex - 9);
     const slice = replayData.days.slice(startIdx, state.dayIndex + 1);
@@ -360,7 +355,6 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     });
     syncButtons(el.weekGrid, [...Array(padCount).fill(padSlot), ...daySlots]);
 
-    // View buttons
     syncButtons(
       el.viewBtns,
       VIEW_DEFS.map((v) => {

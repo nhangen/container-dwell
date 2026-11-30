@@ -204,7 +204,6 @@ export function buildTraffic(scene, M, std, add, rnd) {
     }
   });
 
-  // Yard gantry cranes (RTGs) will be created by motion/yard or returned here
   return { movers, crafts, tug };
 }
 
