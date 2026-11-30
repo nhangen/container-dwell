@@ -435,10 +435,14 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
   // Keeps typed digits and arrows out of the view shortcuts and the camera's arrow-key panning.
   el.datePicker.addEventListener('keydown', (e) => e.stopPropagation());
   el.datePicker.addEventListener('change', () => {
-    const idx = nearestDayIndex(replayData.days, el.datePicker.value);
+    const picked = el.datePicker.value;
+    // Chrome fires change while a year is half typed (0002, 0020, 0202); wait for all four digits.
+    if (!picked || Number(picked.slice(0, 4)) < 1000) return;
+    const idx = nearestDayIndex(replayData.days, picked);
     if (idx < 0) return;
     onSelectSpeed(0);
     onSelectDay(idx);
+    el.datePicker.value = replayData.days[idx].targetDate;
   });
 
   return { updatePanels, updateTags };

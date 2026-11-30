@@ -147,3 +147,60 @@ describe('restart and date picker', () => {
     expect(onWindowKey).not.toHaveBeenCalled();
   });
 });
+
+describe('date picker wired to live panel updates', () => {
+  function liveSetup() {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const state = { dayIndex: 20, selectedModel: replayData.models[0].id, speed: 3, view: 'harbor' };
+    let overlay;
+    overlay = createOverlay(root, {
+      replayData,
+      onSelectModel: () => {},
+      onSelectView: () => {},
+      onSelectSpeed: (v) => {
+        state.speed = v;
+        overlay.updatePanels(state);
+      },
+      onSelectDay: (i) => {
+        state.dayIndex = i;
+        overlay.updatePanels(state);
+      },
+    });
+    overlay.updatePanels(state);
+    return { root, state };
+  }
+
+  function pick(picker, value) {
+    picker.focus();
+    picker.value = value;
+    picker.dispatchEvent(new Event('change'));
+  }
+
+  it('shows the replay day a skipped date snapped to, even while focused', () => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, '2026-06-13');
+    expect(state.dayIndex).toBe(1);
+    expect(state.speed).toBe(0);
+    expect(document.activeElement).toBe(picker);
+    expect(picker.value).toBe('2026-06-12');
+  });
+
+  it('clamps a full date outside the window to its first day and shows it', () => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, '2025-01-01');
+    expect(state.dayIndex).toBe(0);
+    expect(picker.value).toBe('2026-06-11');
+  });
+
+  it.each(['0002-06-17', '0020-06-17', '0202-06-17'])('waits while the year is half typed (%s)', (partial) => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, partial);
+    expect(state.dayIndex).toBe(20);
+    expect(state.speed).toBe(3);
+    expect(picker.value).toBe(partial);
+  });
+});
