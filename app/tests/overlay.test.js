@@ -94,7 +94,13 @@ describe('nearestDayIndex', () => {
     expect(nearestDayIndex(replayData.days, '2027-01-01')).toBe(replayData.days.length - 1);
   });
 
-  it('rejects a cleared or invalid date', () => {
+  it('breaks a tie between two replay days toward the earlier one', () => {
+    const before = replayData.days.findIndex((d) => d.targetDate === '2026-06-18');
+    expect(replayData.days[before + 1].targetDate).toBe('2026-06-22');
+    expect(nearestDayIndex(replayData.days, '2026-06-20')).toBe(before);
+  });
+
+  it('rejects a cleared date', () => {
     expect(nearestDayIndex(replayData.days, '')).toBe(-1);
   });
 });
@@ -104,6 +110,7 @@ describe('restart and date picker', () => {
     const { root, handlers } = setup();
     root.querySelector('#restart-btn').click();
     expect(handlers.onSelectDay).toHaveBeenCalledWith(0);
+    expect(handlers.onSelectSpeed).not.toHaveBeenCalled();
   });
 
   it('pauses and jumps to the picked date', () => {
@@ -202,5 +209,21 @@ describe('date picker wired to live panel updates', () => {
     expect(state.dayIndex).toBe(20);
     expect(state.speed).toBe(3);
     expect(picker.value).toBe(partial);
+  });
+});
+
+describe('surge styling', () => {
+  it('marks a surge day in amber, not alarm red', () => {
+    const { root, overlay, state } = setup();
+    const surgeIdx = replayData.days.findIndex((d) => d.actual > Math.max(...Object.values(d.preds)));
+    overlay.updatePanels({ ...state, dayIndex: surgeIdx });
+    const banner = root.querySelector('#surge-banner');
+    expect(banner.style.display).toBe('block');
+    const styles = [banner, root.querySelector('#surge-vignette'), root.querySelector('#berth-card'), root.querySelector('#berth-actual-num')]
+      .map((e) => e.getAttribute('style'))
+      .join(' ');
+    expect(styles).toMatch(/242,\s*179,\s*91|#f2b35b/i);
+    expect(root.querySelector('#berth-actual-num').style.color).toMatch(/#f2b35b|242,\s*179,\s*91/i);
+    expect(styles).not.toMatch(/ff2e4c|255,\s*46,\s*76|255,\s*20,\s*60/i);
   });
 });
