@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach } from 'vitest';
 import * as THREE from 'three';
-import { createCameraRig } from '../src/scene/cameraRig.js';
+import { createCameraRig, MIN_CAMERA_Y } from '../src/scene/cameraRig.js';
 import { viewPose, QUAY_POSE } from '../src/scene/environment.js';
 
 const BOUNDS = { minX: 0, maxX: 400, minZ: 0, maxZ: 4000 };
@@ -35,5 +35,45 @@ describe('camera rig resolved poses', () => {
     for (let i = 0; i < 50; i++) rig.update();
     near(camera.position.toArray(), pose.pos);
     near(rig.controls.target.toArray(), pose.lookAt);
+  });
+});
+
+describe('camera rig limits', () => {
+  it('moves the camera with a clamped target so the view direction is kept', () => {
+    const { rig, camera } = makeRig({ margin: 100 });
+    rig.setPose([9000, 600, 2000], [8800, 0, 2000]);
+    expect(rig.controls.target.x).toBeCloseTo(500, 6);
+    near(camera.position.toArray(), [700, 600, 2000]);
+  });
+
+  it('uses a 1500 m margin around the berths by default', () => {
+    const { rig } = makeRig();
+    rig.setPose([20000, 600, 2000], [19800, 0, 2000]);
+    expect(rig.controls.target.x).toBeCloseTo(1900, 6);
+  });
+
+  it('keeps the camera above the water when zoomed in at a low angle', () => {
+    const { rig, camera } = makeRig();
+    rig.setPose([100, 1, 2080], [100, 0, 2000]);
+    expect(camera.position.y).toBeGreaterThanOrEqual(MIN_CAMERA_Y);
+  });
+
+  it('stops zooming out at 5500 m', () => {
+    const { rig, camera } = makeRig();
+    rig.setPose([100, 8000, 10000], [100, 0, 2000]);
+    expect(camera.position.distanceTo(rig.controls.target)).toBeCloseTo(5500, 3);
+  });
+});
+
+describe('camera rig sun', () => {
+  it('keeps the sun on the target and resizes the shadow box only on a real zoom change', () => {
+    const { rig, sun } = makeRig();
+    rig.setPose([200, 2000, 2000], [200, 0, 2000]);
+    near(sun.target.position.toArray(), [200, 0, 2000]);
+    expect(sun.shadow.camera.left).toBeCloseTo(-1800, 6);
+    rig.setPose([200, 2010, 2000], [200, 0, 2000]);
+    expect(sun.shadow.camera.left).toBeCloseTo(-1800, 6);
+    rig.setPose([200, 1000, 2000], [200, 0, 2000]);
+    expect(sun.shadow.camera.left).toBeCloseTo(-900, 6);
   });
 });
