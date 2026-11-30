@@ -221,6 +221,7 @@ describe('surge styling', () => {
     overlay.updatePanels({ ...state, dayIndex: surgeIdx });
     const banner = root.querySelector('#surge-banner');
     expect(banner.style.display).toBe('block');
+    expect(banner.textContent).toContain('SURGE DAY');
     const styles = [banner, root.querySelector('#surge-vignette'), root.querySelector('#berth-card'), root.querySelector('#berth-actual-num')]
       .map((e) => e.getAttribute('style'))
       .join(' ');

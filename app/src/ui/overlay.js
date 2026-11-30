@@ -125,7 +125,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
 
     <div style="position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 460px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;">
       <div id="surge-banner" style="align-self: stretch; text-align: center; padding: 4px 34px 6px; background: linear-gradient(90deg, rgba(58,40,14,0), rgba(58,40,14,0.82) 14%, rgba(58,40,14,0.82) 86%, rgba(58,40,14,0)); border-top: 1px solid rgba(242,179,91,0.6); border-bottom: 1px solid rgba(242,179,91,0.6); display: none;">
-        <div style="font: 700 22px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.14em; color: #f2b35b;">WARN_AMBER DAY</div>
+        <div style="font: 700 22px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.14em; color: #f2b35b;">SURGE DAY</div>
         <div id="surge-sub" style="font-size: 13px; color: #f3e3c8;"></div>
       </div>
       <div style="display: flex; gap: 12px; font: 600 12px 'Saira Condensed', sans-serif; letter-spacing: 0.08em; text-shadow: 0 1px 6px #000;">
