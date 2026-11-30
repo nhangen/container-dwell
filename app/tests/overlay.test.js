@@ -63,8 +63,12 @@ describe('overlay controls across day ticks', () => {
     overlay.updatePanels({ ...state, dayIndex: 2 });
     const slots = root.querySelectorAll('#week-grid > *');
     expect(slots.length).toBe(10);
+    expect(slots[0].getAttribute('aria-hidden')).toBe('true');
     slots[0].click();
     expect(handlers.onSelectDay).not.toHaveBeenCalled();
+    overlay.updatePanels({ ...state, dayIndex: 20 });
+    expect(slots[0].getAttribute('aria-hidden')).toBe('false');
+    expect(slots[0].disabled).toBe(false);
   });
 
   it('leaves the tag layer untouched when nothing about the tags changed', () => {

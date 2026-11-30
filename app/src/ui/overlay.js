@@ -330,7 +330,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     const slice = replayData.days.slice(startIdx, state.dayIndex + 1);
     const padCount = 10 - slice.length;
     const padSlot = {
-      attrs: { 'data-day': '', title: '' },
+      attrs: { 'data-day': '', title: '', 'aria-hidden': 'true' },
       style: 'background: none; border: none; padding: 0; cursor: default; display: flex; flex-direction: column; gap: 3px; color: inherit;',
       disabled: true,
       html: '<div style="position: relative; height: 58px;"></div><div style="text-align: center; font: 600 11.5px Saira Condensed, sans-serif; color: #556;">—</div>',
@@ -342,7 +342,11 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
       const barShadow = today ? (isSurge ? 'box-shadow: 0 0 10px rgba(255,46,76,0.6);' : 'box-shadow: 0 0 8px rgba(41,217,255,0.45);') : '';
       const labelColor = today ? (isSurge ? '#ff6b80' : '#29d9ff') : '#9aa8b5';
       return {
-        attrs: { 'data-day': d.index, title: `${formatFullDate(d.targetDate)}: ${d.actual} actual, ${f.toFixed(1)} forecast` },
+        attrs: {
+          'data-day': d.index,
+          title: `${formatFullDate(d.targetDate)}: ${d.actual} actual, ${f.toFixed(1)} forecast`,
+          'aria-hidden': 'false',
+        },
         style: 'background: none; border: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: inherit;',
         html: `
           <div style="position: relative; height: 58px; width: 100%;">
