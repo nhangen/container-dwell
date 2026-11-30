@@ -36,3 +36,32 @@ describe('terminal tag placement', () => {
     }
   });
 });
+
+describe('terminal tag pip status', () => {
+  const rank = { 1: 0, 2: 3, 6: 1, 7: 4, 13: 2 };
+  const expected = 3;
+
+  it('counts docked and unexpected ships per terminal', () => {
+    const tags = placeTerminalTags({ berthPositions: HARBOR_FALLBACK_POS, rank, expected });
+    const byName = Object.fromEntries(tags.map((t) => [t.name, t]));
+
+    expect(byName.TRAPAC).toMatchObject({ docked: 2, miss: 1, n: 3 });
+    expect(byName['YANG MING']).toMatchObject({ docked: 0, miss: 0, n: 2 });
+    expect(byName.YUSEN).toMatchObject({ docked: 2, miss: 1, n: 4 });
+    expect(byName.EVERPORT).toMatchObject({ docked: 0, miss: 0, n: 3 });
+    expect(byName['APM PIER 400']).toMatchObject({ docked: 1, miss: 0, n: 6 });
+
+    expect(byName.TRAPAC.pips).toEqual([
+      { berth: 1, isDocked: true, isMiss: false, title: 'Berth 1: ship expected' },
+      { berth: 2, isDocked: true, isMiss: true, title: 'Berth 2: unexpected ship' },
+      { berth: 3, isDocked: false, isMiss: false, title: 'Berth 3: empty' },
+    ]);
+  });
+
+  it('omits a terminal whose berths all project behind the camera', () => {
+    const positions = HARBOR_FALLBACK_POS.map(([x, y], i) => [x, y, i === 3 || i === 4 ? 0 : 1]);
+    const names = placeTerminalTags({ berthPositions: positions, rank, expected }).map((t) => t.name);
+    expect(names).not.toContain('YANG MING');
+    expect(names).toContain('TRAPAC');
+  });
+});
