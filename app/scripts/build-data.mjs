@@ -17,6 +17,13 @@ const MODEL_ROLES = {
 
 const DISPLAY_MODELS = ['RidgeCV', 'HistGBR', 'SARIMAX', 'RandomForest', 'Persistence', 'DOWMean'];
 
+function readCsv(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`build-data: missing input ${filePath}`);
+  }
+  return parseCsv(fs.readFileSync(filePath, 'utf8'));
+}
+
 function parseCsv(text) {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
@@ -37,25 +44,21 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
   const vesselsPath = path.join(repoRoot, 'data', 'pola_daily_vessels.csv');
   const datasetPath = path.join(repoRoot, 'data', 'modeling_dataset.csv');
 
-  const predRows = parseCsv(fs.readFileSync(predPath, 'utf8'));
-  const metricRows = parseCsv(fs.readFileSync(metricsPath, 'utf8'));
+  const predRows = readCsv(predPath);
+  const metricRows = readCsv(metricsPath);
 
   const vesselsByDate = new Map();
-  if (fs.existsSync(vesselsPath)) {
-    for (const r of parseCsv(fs.readFileSync(vesselsPath, 'utf8'))) {
-      vesselsByDate.set(r.date, {
-        offshore: Number(r.vessels_anchor),
-        departed: Number(r.vessels_departed),
-        avgDaysAtBerth: Number(r.avg_days_berth),
-      });
-    }
+  for (const r of readCsv(vesselsPath)) {
+    vesselsByDate.set(r.date, {
+      offshore: Number(r.vessels_anchor),
+      departed: Number(r.vessels_departed),
+      avgDaysAtBerth: Number(r.avg_days_berth),
+    });
   }
 
   const roll20ByDate = new Map();
-  if (fs.existsSync(datasetPath)) {
-    for (const r of parseCsv(fs.readFileSync(datasetPath, 'utf8'))) {
-      roll20ByDate.set(r.date, Number(r.berth_roll20));
-    }
+  for (const r of readCsv(datasetPath)) {
+    roll20ByDate.set(r.date, Number(r.berth_roll20));
   }
 
   const mae = {};
@@ -90,14 +93,25 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
         preds[k] = Number(r[k]);
       }
     }
+    for (const m of models) {
+      if (!Number.isFinite(preds[m.id])) {
+        throw new Error(`build-data: no ${m.id} prediction for ${r.target_date}`);
+      }
+    }
     const sarimaxLo95 = Number(r.SARIMAX_lo95);
     const sarimaxHi95 = Number(r.SARIMAX_hi95);
+    if (!Number.isFinite(sarimaxLo95) || !Number.isFinite(sarimaxHi95)) {
+      throw new Error(`build-data: SARIMAX_lo95/SARIMAX_hi95 missing for ${r.target_date}`);
+    }
     if (actual >= sarimaxLo95 && actual <= sarimaxHi95) {
       coveredCount += 1;
     }
 
     const v = vesselsByDate.get(r.target_date);
     const roll20 = roll20ByDate.get(r.target_date);
+    if (!v) {
+      throw new Error(`build-data: no pola_daily_vessels row for ${r.target_date}`);
+    }
 
     return {
       index,
@@ -108,10 +122,10 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
       preds,
       sarimaxLo95,
       sarimaxHi95,
-      offshore: v ? v.offshore : 0,
-      departed: v ? v.departed : 0,
-      avgDaysAtBerth: v ? v.avgDaysAtBerth : 0,
-      roll20: roll20 !== undefined ? roll20 : actual,
+      offshore: v.offshore,
+      departed: v.departed,
+      avgDaysAtBerth: v.avgDaysAtBerth,
+      roll20: roll20 ?? null,
     };
   });
 

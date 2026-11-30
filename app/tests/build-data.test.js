@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildReplayData } from '../scripts/build-data.mjs';
@@ -53,5 +54,61 @@ describe('build-data', () => {
       expect(csvRow).toBeDefined();
       expect(m.mae).toBeCloseTo(Number(csvRow.mae), 8);
     }
+  });
+});
+
+describe('build-data input validation', () => {
+  const roots = [];
+  afterAll(() => roots.forEach((r) => fs.rmSync(r, { recursive: true, force: true })));
+
+  function makeRoot({ dropFile, editPreds } = {}) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'berth-replay-'));
+    roots.push(root);
+    for (const rel of [
+      'artifacts/walkforward_predictions.csv',
+      'artifacts/metrics.csv',
+      'data/pola_daily_vessels.csv',
+      'data/modeling_dataset.csv',
+    ]) {
+      if (rel === dropFile) continue;
+      fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
+      let text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      if (editPreds && rel.endsWith('walkforward_predictions.csv')) text = editPreds(text);
+      fs.writeFileSync(path.join(root, rel), text);
+    }
+    return root;
+  }
+
+  it('fails when the vessels CSV is missing instead of reporting zero offshore', () => {
+    expect(() => buildReplayData(makeRoot({ dropFile: 'data/pola_daily_vessels.csv' }))).toThrow(/pola_daily_vessels/);
+  });
+
+  it('fails when the modeling dataset is missing', () => {
+    expect(() => buildReplayData(makeRoot({ dropFile: 'data/modeling_dataset.csv' }))).toThrow(/modeling_dataset/);
+  });
+
+  it('fails when a displayed model has no prediction for a day', () => {
+    const blankFirstRidge = (text) => {
+      const lines = text.split('\n');
+      const col = lines[0].split(',').indexOf('RidgeCV');
+      const cells = lines[1].split(',');
+      cells[col] = '';
+      lines[1] = cells.join(',');
+      return lines.join('\n');
+    };
+    expect(() => buildReplayData(makeRoot({ editPreds: blankFirstRidge }))).toThrow(/RidgeCV/);
+  });
+
+  it('reports a missing 20-day average as null rather than the day\'s actual count', () => {
+    const data = buildReplayData(REPO_ROOT);
+    const last = data.days[data.days.length - 1];
+    expect(last.targetDate).toBe('2026-11-25');
+    expect(last.roll20).toBeNull();
+    expect(data.days[0].roll20).toEqual(expect.any(Number));
+  });
+
+  it('fails when the SARIMAX interval columns are missing', () => {
+    const renameLo = (text) => text.replace('SARIMAX_lo95', 'SARIMAX_low');
+    expect(() => buildReplayData(makeRoot({ editPreds: renameLo }))).toThrow(/SARIMAX_lo95/);
   });
 });

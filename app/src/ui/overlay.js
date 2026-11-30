@@ -262,7 +262,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     el.berthSub.textContent = `${actual} of ${maxV} berths · ${day.departed} left today`;
     el.statOffshore.textContent = String(day.offshore);
     el.statDwell.textContent = day.avgDaysAtBerth.toFixed(1);
-    el.statRoll20.textContent = day.roll20.toFixed(1);
+    el.statRoll20.textContent = day.roll20 === null ? '—' : day.roll20.toFixed(1);
 
     // SARIMAX 95% range
     const lo = Math.max(0, day.sarimaxLo95);

@@ -2591,7 +2591,7 @@
       "offshore": 0,
       "departed": 0,
       "avgDaysAtBerth": 0,
-      "roll20": 16
+      "roll20": null
     }
   ]
 }
