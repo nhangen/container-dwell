@@ -67,5 +67,8 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Check regenerated replay data matches the committed copy
+        run: git diff --exit-code -- public/data/replay.json
+
       - name: Build production bundle
         run: npm run build
