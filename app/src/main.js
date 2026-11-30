@@ -45,7 +45,9 @@ async function init() {
   });
 
   function playVideo() {
-    videoEl.play().catch((err) => console.warn('Fallback video did not start:', err));
+    videoEl.play().catch((err) => {
+      if (err.name !== 'AbortError') console.warn('Fallback video did not start:', err);
+    });
   }
 
   function activateVideoFallback(reason) {
