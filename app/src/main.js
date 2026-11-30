@@ -90,6 +90,20 @@ async function init() {
     refreshTags();
   }
 
+  function selectView(view) {
+    state.view = view;
+    if (sceneApi) {
+      sceneApi.setView(view);
+    } else if (state.useFallbackVideo) {
+      const media = VIDEO_SOURCES[view] || VIDEO_SOURCES.harbor;
+      videoEl.src = media.src;
+      videoEl.poster = media.poster;
+      playVideo();
+    }
+    overlay.updatePanels(state);
+    refreshTags();
+  }
+
   const overlay = createOverlay(frameEl, {
     replayData,
     onSelectModel(modelId) {
@@ -101,19 +115,7 @@ async function init() {
       state.speed = speed;
       overlay.updatePanels(state);
     },
-    onSelectView(view) {
-      state.view = view;
-      if (sceneApi) {
-        sceneApi.setView(view);
-      } else if (state.useFallbackVideo) {
-        const media = VIDEO_SOURCES[view] || VIDEO_SOURCES.harbor;
-        videoEl.src = media.src;
-        videoEl.poster = media.poster;
-        playVideo();
-      }
-      overlay.updatePanels(state);
-      refreshTags();
-    },
+    onSelectView: selectView,
     onSelectDay(dayIndex) {
       applyDay(dayIndex, true);
     },
@@ -121,17 +123,8 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (e.key === '1') {
-      state.view = 'harbor';
-      if (sceneApi) sceneApi.setView('harbor');
-      overlay.updatePanels(state);
-      refreshTags();
-    } else if (e.key === '2') {
-      state.view = 'quay';
-      if (sceneApi) sceneApi.setView('quay');
-      overlay.updatePanels(state);
-      refreshTags();
-    }
+    if (e.key === '1') selectView('harbor');
+    else if (e.key === '2') selectView('quay');
   });
 
   // Render initial UI immediately
