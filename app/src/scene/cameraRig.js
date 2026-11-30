@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BASE_FOG_DENSITY } from './environment.js';
 
 export const MIN_CAMERA_Y = 12;
 
@@ -31,7 +32,6 @@ export function shadowHalfSize(distance) {
   return THREE.MathUtils.clamp(distance * 0.9, 500, 5000);
 }
 
-export const BASE_FOG_DENSITY = 0.00016;
 const CLEAR_FOG_DISTANCE = 3000;
 
 // Thinning the fog in proportion to distance keeps the harbor as clear from 15 km as from 3 km.

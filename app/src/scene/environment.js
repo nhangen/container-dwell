@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BASE_FOG_DENSITY } from './cameraRig.js';
 
+export const BASE_FOG_DENSITY = 0.00016;
 export const HARBOR_OFFSET = [-2300, 2100, 700];
 export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 0, 760] };
 
