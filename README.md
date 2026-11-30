@@ -60,7 +60,7 @@ npm test        # run Vitest unit tests
 npm run build   # production bundle in app/dist/
 ```
 
-Use `1` (`HARBOR`) and `2` (`QUAY`) to switch camera views, `PAUSE` / `1X` / `3X` / `10X` to control replay speed, and click any model card or bar in **Last Two Weeks** to inspect its misses. If WebGL2 is unavailable or frame rate stays below 20 fps for 3 seconds, the view swaps to the pre-rendered looping video while keeping all UI controls active.
+The harbor view opens centered on the main container quay. Drag to orbit, right-drag (or Shift-drag) to pan, scroll to zoom toward the cursor, and use the arrow keys to pan. Use `1` (`HARBOR`) and `2` (`QUAY`) to reset to either camera view, `PAUSE` / `1X` / `3X` / `10X` to control replay speed, and click any model card or bar in **Last Two Weeks** to inspect its misses. If WebGL2 is unavailable or frame rate stays below 20 fps for 3 seconds, the view swaps to the pre-rendered looping video while keeping all UI controls active.
 
 - **Recorded:** ship counts, departures, offshore counts, average days at berth, 20-day rolling averages, forecasts, and SARIMAX 95% prediction intervals from the 2026 walk-forward test (`artifacts/walkforward_predictions.csv`, `artifacts/metrics.csv`, `data/pola_daily_vessels.csv`, and `data/modeling_dataset.csv`).
 - **Illustration:** the 3D harbor layout is simplified from the public port map; ship, crane, RTG, and truck motion is a looping time-lapse; which terminal each ship uses and which ships count as unexpected are assigned deterministically per day.

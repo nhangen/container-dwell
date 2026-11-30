@@ -183,7 +183,10 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
         <div id="week-grid" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 6px;"></div>
       </div>
 
-      <div id="view-btns" style="padding: 7px 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#f5f8fb, #f5f8fb) right bottom / 14px 1px no-repeat, linear-gradient(#f5f8fb, #f5f8fb) right bottom / 1px 14px no-repeat, rgba(6,9,13,0.72);"></div>
+      <div style="position: relative; display: flex;">
+        <div id="camera-hint" style="position: absolute; right: 0; bottom: calc(100% + 6px); white-space: nowrap; pointer-events: none; font: 500 12px/1 'Saira Condensed', sans-serif; letter-spacing: 0.08em; color: #bcc7d1; text-shadow: 0 1px 4px #000;">DRAG ROTATE · RIGHT-DRAG PAN · SCROLL ZOOM</div>
+        <div id="view-btns" style="flex: 1; padding: 7px 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#f5f8fb, #f5f8fb) right bottom / 14px 1px no-repeat, linear-gradient(#f5f8fb, #f5f8fb) right bottom / 1px 14px no-repeat, rgba(6,9,13,0.72);"></div>
+      </div>
     </div>
 
     <div style="position: absolute; left: 0; right: 0; bottom: 0; min-height: 30px; padding: 3px 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #000000; border-top: 1px solid rgba(220,232,245,0.16); font-size: 12px; line-height: 1.25; color: #bcc7d1;">
