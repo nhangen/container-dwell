@@ -35,6 +35,24 @@ python3 run_pipeline.py                               # refetch live feeds; over
 pytest -q                                             # unit and leakage tests
 ```
 
+## Interactive replay
+
+An interactive 3D Three.js time-lapse of the Port of Los Angeles (`app/`) replays the 115-day 2026 walk-forward test, comparing each forecast model side by side against the actual number of vessels at berth.
+
+```bash
+cd app
+npm ci
+npm run dev     # start local Vite dev server (regenerates public/data/replay.json)
+npm test        # run Vitest unit tests
+npm run build   # production bundle in app/dist/
+```
+
+Use `1` (`HARBOR`) and `2` (`QUAY`) to switch camera views, `PAUSE` / `1X` / `3X` / `10X` to control replay speed, and click any model card or bar in **Last Two Weeks** to inspect its misses. If WebGL2 is unavailable or frame rate stays below 20 fps for 3 seconds, the view swaps to the pre-rendered looping video while keeping all UI controls active.
+
+- **Recorded:** ship counts, departures, offshore counts, average days at berth, 20-day rolling averages, forecasts, and SARIMAX 95% prediction intervals from the 2026 walk-forward test (`artifacts/walkforward_predictions.csv`, `artifacts/metrics.csv`, `data/pola_daily_vessels.csv`, and `data/modeling_dataset.csv`).
+- **Illustration:** the 3D harbor layout is simplified from the public port map; ship, crane, RTG, and truck motion is a looping time-lapse; which terminal each ship uses and which ships count as unexpected are assigned deterministically per day.
+- **3D model credits:** Containers: ["Container Pack" by drcrazzie](https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), resized. Ships and cranes: "SCS Aberfan" by martyn169, "SY Carola" by ScottishMaritimeMuseum, "Hero prop - Harbour Crane" by assetfactory, and a ship deck crane, from Sketchfab, sliced into parts.
+
 | Path | Contents |
 | --- | --- |
 | `src/fetch_data.py` | Downloads and parses the public feeds |

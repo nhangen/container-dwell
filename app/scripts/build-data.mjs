@@ -1,0 +1,137 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = path.resolve(__dirname, '../..');
+
+const MODEL_ROLES = {
+  RidgeCV: 'Linear model',
+  HistGBR: 'Gradient boosting',
+  SARIMAX: 'Seasonal time series',
+  RandomForest: 'Random forest',
+  Persistence: 'Same as yesterday',
+  DOWMean: 'Weekday average',
+  ExpandingMean: 'Expanding mean',
+};
+
+const DISPLAY_MODELS = ['RidgeCV', 'HistGBR', 'SARIMAX', 'RandomForest', 'Persistence', 'DOWMean'];
+
+function parseCsv(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map((h) => h.trim());
+  return lines.slice(1).filter(Boolean).map((line) => {
+    const cols = line.split(',');
+    const row = {};
+    for (let i = 0; i < headers.length; i++) {
+      row[headers[i]] = (cols[i] ?? '').trim();
+    }
+    return row;
+  });
+}
+
+export function buildReplayData(repoRoot = DEFAULT_ROOT) {
+  const predPath = path.join(repoRoot, 'artifacts', 'walkforward_predictions.csv');
+  const metricsPath = path.join(repoRoot, 'artifacts', 'metrics.csv');
+  const vesselsPath = path.join(repoRoot, 'data', 'pola_daily_vessels.csv');
+  const datasetPath = path.join(repoRoot, 'data', 'modeling_dataset.csv');
+
+  const predRows = parseCsv(fs.readFileSync(predPath, 'utf8'));
+  const metricRows = parseCsv(fs.readFileSync(metricsPath, 'utf8'));
+
+  const vesselsByDate = new Map();
+  if (fs.existsSync(vesselsPath)) {
+    for (const r of parseCsv(fs.readFileSync(vesselsPath, 'utf8'))) {
+      vesselsByDate.set(r.date, {
+        offshore: Number(r.vessels_anchor),
+        departed: Number(r.vessels_departed),
+        avgDaysAtBerth: Number(r.avg_days_berth),
+      });
+    }
+  }
+
+  const roll20ByDate = new Map();
+  if (fs.existsSync(datasetPath)) {
+    for (const r of parseCsv(fs.readFileSync(datasetPath, 'utf8'))) {
+      roll20ByDate.set(r.date, Number(r.berth_roll20));
+    }
+  }
+
+  const mae = {};
+  const metricsByModel = {};
+  for (const r of metricRows) {
+    const m = r.model;
+    const val = Number(r.mae);
+    mae[m] = val;
+    metricsByModel[m] = {
+      id: m,
+      role: MODEL_ROLES[m] || m,
+      mae: val,
+      rmse: Number(r.rmse),
+      r2: Number(r.r2),
+      bias: Number(r.bias),
+    };
+  }
+
+  const models = DISPLAY_MODELS
+    .filter((id) => metricsByModel[id])
+    .map((id) => metricsByModel[id])
+    .sort((a, b) => a.mae - b.mae);
+
+  const modelKeys = Object.keys(mae);
+  let coveredCount = 0;
+
+  const days = predRows.map((r, index) => {
+    const actual = Number(r.actual);
+    const preds = {};
+    for (const k of modelKeys) {
+      if (r[k] !== undefined && r[k] !== '') {
+        preds[k] = Number(r[k]);
+      }
+    }
+    const sarimaxLo95 = Number(r.SARIMAX_lo95);
+    const sarimaxHi95 = Number(r.SARIMAX_hi95);
+    if (actual >= sarimaxLo95 && actual <= sarimaxHi95) {
+      coveredCount += 1;
+    }
+
+    const v = vesselsByDate.get(r.target_date);
+    const roll20 = roll20ByDate.get(r.target_date);
+
+    return {
+      index,
+      obsDate: r.obs_date,
+      targetDate: r.target_date,
+      nextDow: Number(r.next_dow),
+      actual,
+      preds,
+      sarimaxLo95,
+      sarimaxHi95,
+      offshore: v ? v.offshore : 0,
+      departed: v ? v.departed : 0,
+      avgDaysAtBerth: v ? v.avgDaysAtBerth : 0,
+      roll20: roll20 !== undefined ? roll20 : actual,
+    };
+  });
+
+  return {
+    window: '2026',
+    totalDays: days.length,
+    maxBerths: 18,
+    sarimaxCoverage: days.length ? coveredCount / days.length : 0,
+    models,
+    mae,
+    days,
+  };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const data = buildReplayData(DEFAULT_ROOT);
+  const outDir = path.join(DEFAULT_ROOT, 'app', 'public', 'data');
+  fs.mkdirSync(outDir, { recursive: true });
+  const outPath = path.join(outDir, 'replay.json');
+  fs.writeFileSync(outPath, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  console.log(`Wrote ${data.totalDays} days to ${path.relative(DEFAULT_ROOT, outPath)}`);
+}
