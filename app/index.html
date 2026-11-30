@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Berth Watch · Port of Los Angeles 2026 Replay</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@300;500;600;700&family=Saira+Semi+Condensed:wght@400;500;600&display=swap"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #05070a;
+      }
+      a {
+        color: #29d9ff;
+      }
+      a:hover {
+        color: #f5f8fb;
+      }
+      button {
+        font-family: inherit;
+      }
+      #stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: #05070a;
+      }
+      #design-frame {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1440px;
+        height: 900px;
+        transform-origin: center center;
+        overflow: hidden;
+        background: #05070a;
+        color: #f5f8fb;
+        font: 14px/1.4 'Saira Semi Condensed', sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      #harbor-canvas,
+      #fallback-video {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1440px;
+        height: 900px;
+        display: block;
+        object-fit: cover;
+      }
+      #fallback-video {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="design-frame">
+        <canvas id="harbor-canvas" width="1440" height="900"></canvas>
+        <video id="fallback-video" autoplay muted loop playsinline aria-label="Port of Los Angeles replay video"></video>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

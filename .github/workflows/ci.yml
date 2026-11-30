@@ -43,3 +43,32 @@ jobs:
 
       - name: Run unit and causal-alignment tests
         run: pytest -q
+
+  app-test-and-build:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: local-ci-1b3012ba94340acf
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Check regenerated replay data matches the committed copy
+        run: git diff --exit-code -- public/data/replay.json
+
+      - name: Build production bundle
+        run: npm run build

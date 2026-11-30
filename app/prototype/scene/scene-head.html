@@ -1,0 +1,123 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{width:2880px!important;height:1800px!important;display:block}#out{display:none}</style></head>
+<body><div id="out"></div>
+<script src="./three.js"></script>
+<script>
+const W = 1440, H = 900;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(2); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.78;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, W / H, 0.5, 2000);
+camera.position.set(-110, 92, 48); camera.lookAt(150, -6, -8);
+
+const sunDir = new THREE.Vector3(0.82, 0.045, -0.57).normalize();
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: sunDir } },
+  vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform vec3 sun; varying vec3 d; void main(){ vec3 n = normalize(d); float y = n.y;
+    vec3 zen = vec3(0.03,0.05,0.10), mid = vec3(0.16,0.19,0.27), hor = vec3(0.80,0.44,0.26), low = vec3(0.14,0.14,0.17);
+    vec3 c = y > 0.0 ? mix(hor, mix(mid, zen, smoothstep(0.12,0.7,y)), smoothstep(0.0,0.14,y)) : mix(hor, low, smoothstep(0.0,0.08,-y));
+    float s = max(dot(n, sun), 0.0); c += vec3(1.0,0.62,0.32) * (pow(s, 6.0) * 0.55 + pow(s, 64.0) * 1.2) + vec3(1.0,0.9,0.75) * pow(s, 900.0) * 8.0;
+    gl_FragColor = vec4(c, 1.0); }` });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), skyMat); scene.add(sky);
+const pm = new THREE.PMREMGenerator(renderer); const room = new THREE.Scene(); room.add(new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), skyMat.clone()));
+scene.environment = pm.fromScene(room, 0.04).texture; scene.environmentIntensity = 0.7;
+scene.fog = new THREE.FogExp2('#4a4652', 0.0030);
+
+scene.add(new THREE.HemisphereLight('#7f93b8', '#2b2520', 1.1));
+const sun = new THREE.DirectionalLight('#ffa866', 3.0); sun.position.copy(sunDir).multiplyScalar(200);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const sc = sun.shadow.camera; sc.left = -220; sc.right = 220; sc.top = 160; sc.bottom = -160; sc.near = 10; sc.far = 500; sun.shadow.bias = -0.0004;
+scene.add(sun); scene.add(sun.target); sun.target.position.set(150, 0, 0);
+const fill = new THREE.DirectionalLight('#8fa6cc', 0.6); fill.position.set(-80, 40, 60); scene.add(fill);
+
+const std = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const add = (geo, mat, x, y, z, parent = scene) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+
+// water with a procedural ripple normal map
+const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+const img = g.createImageData(512, 512);
+for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+  const a = Math.sin(x * 0.11 + Math.sin(y * 0.05) * 2) + Math.sin(y * 0.23 + x * 0.03) * 0.7 + Math.sin((x + y) * 0.37) * 0.35;
+  const b = Math.cos(y * 0.09 + Math.sin(x * 0.07) * 2) + Math.cos(x * 0.29 - y * 0.05) * 0.6;
+  const i = (y * 512 + x) * 4; img.data[i] = 128 + a * 30; img.data[i + 1] = 128 + b * 30; img.data[i + 2] = 255; img.data[i + 3] = 255; }
+g.putImageData(img, 0, 0);
+const nt = new THREE.CanvasTexture(cv); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(60, 60);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshStandardMaterial({ color: '#2a5566', roughness: 0.14, metalness: 0.4, normalMap: nt, normalScale: new THREE.Vector2(0.35, 0.35) }));
+water.rotation.x = -Math.PI / 2; water.receiveShadow = true; scene.add(water);
+
+
+const BOX = ['#7b2f25', '#2f4f7a', '#8a8f93', '#3f6b4c', '#b5702e', '#d7d2c6', '#5b3a5e', '#285e66', '#a33b2b', '#c7a13a'];
+const mats = BOX.map(c => std(c, 0.72, 0.2));
+const yardBox = new THREE.BoxGeometry(2.4, 1.0, 1.0), deckBox = new THREE.BoxGeometry(1.15, 1.0, 1.15);
+const yardList = BOX.map(() => []), deckList = BOX.map(() => []);
+const pick = () => Math.floor(rnd() * BOX.length);
+const LEN = 300, X0 = 0, EDGE = 26;
+const hullM = std('#1c2833', 0.55, 0.35), bottomM = std('#7b2a22', 0.8), houseM = std('#ece7dc', 0.55, 0.1), funnelM = std('#2b2b2b', 0.7);
+const red = std('#b43a2c', 0.5, 0.35), white = std('#e4dfd5', 0.5, 0.25), dark = std('#2a2a2a', 0.6, 0.4);
+const poleM = std('#6a6a6a', 0.6, 0.6), lampM = new THREE.MeshBasicMaterial({ color: '#fff0c8', toneMapped: false });
+const BERTH = 32, ACTUAL = 16;
+const berths = [];
+function pier(side) {
+  const zEdge = side * EDGE, zMid = side * (EDGE + 32);
+  add(new THREE.BoxGeometry(LEN + 40, 2.4, 64), std('#8b857a', 0.95), X0 + LEN / 2, 0.2, zMid);
+  add(new THREE.BoxGeometry(LEN + 40, 0.07, 16), std('#6c6862', 0.98), X0 + LEN / 2, 1.42, side * (EDGE + 8));
+  add(new THREE.BoxGeometry(LEN + 40, 0.2, 0.5), std('#d9c46a', 0.7), X0 + LEN / 2, 1.45, side * (EDGE + 0.8));
+  for (let x = X0 - 18; x < X0 + LEN + 20; x += 6) add(new THREE.BoxGeometry(0.6, 1.8, 0.5), std('#1a1a1a', 0.9), x, 0.5, side * (EDGE - 0.2));
+  for (let bx = 0; bx < 11; bx++) for (let row = 0; row < 8; row++) for (let i = 0; i < 9; i++) {
+    if (rnd() < 0.07) continue; const h = 1 + Math.floor(rnd() * 4);
+    for (let k = 0; k < h; k++) yardList[pick()].push([X0 - 10 + bx * 28 + i * 2.55, 1.95 + k * 1.02, side * (EDGE + 22 + row * 1.12 + Math.floor(row / 4) * 4)]);
+  }
+  for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(46, 8, 14), std('#9a978f', 0.9), X0 + 10 + i * 64, 5.4, side * (EDGE + 52));
+  for (let x = X0 - 6; x < X0 + LEN; x += 26) { add(new THREE.CylinderGeometry(0.18, 0.24, 24, 6), poleM, x, 13.4, side * (EDGE + 17)); const l = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 0.9), lampM); l.position.set(x, 25.4, side * (EDGE + 17)); scene.add(l); }
+}
+function crane(x, side, up) {
+  const g2 = new THREE.Group(); g2.position.set(x, 1.4, side * (EDGE + 6));
+  for (const [dx, dz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) add(new THREE.BoxGeometry(0.8, 26, 0.8), red, dx, 13, dz, g2);
+  for (const dz of [-4, 4]) add(new THREE.BoxGeometry(9, 0.9, 0.9), red, 0, 10, dz, g2);
+  if (up) { const bm = add(new THREE.BoxGeometry(2.2, 1.6, 26), white, 0, 26.8 + 10.5, -side * 7.5, g2); bm.rotation.x = side * 1.25; }
+  else add(new THREE.BoxGeometry(2.2, 1.6, 30), white, 0, 26.8, -side * 5, g2);
+  add(new THREE.BoxGeometry(2.2, 1.6, 14), white, 0, 26.8, side * 9, g2);
+  add(new THREE.BoxGeometry(1.2, 8, 1.2), red, 0, 31, side * 4, g2);
+  if (!up) add(new THREE.BoxGeometry(2.8, 2.2, 2.6), white, 0, 24.8, -side * 12, g2);
+  add(new THREE.BoxGeometry(5.4, 2.6, 6), dark, 0, 28.2, side * 9, g2);
+  scene.add(g2);
+}
+function ship(x, side, len) {
+  const z = side * (EDGE - 4.2), beam = 7.6, s = new THREE.Group(); s.position.set(x, 0, z);
+  add(new THREE.BoxGeometry(len, 3.6, beam), hullM, 0, 2.3, 0, s);
+  add(new THREE.BoxGeometry(len * 0.99, 1.0, beam * 0.99), bottomM, 0, 0.05, 0, s);
+  const bow = add(new THREE.CylinderGeometry(beam / 2, beam / 2, 3.6, 3), hullM, len / 2 + 1.1, 2.3, 0, s); bow.rotation.y = Math.PI; bow.scale.set(0.8, 1, 1);
+  const bays = Math.floor((len - 7) / 1.25), rows = 5;
+  for (let b = 0; b < bays; b++) { const h = 1 + Math.floor(rnd() * 5); for (let k = 0; k < h; k++) for (let r = 0; r < rows; r++)
+    deckList[pick()].push([x - len / 2 + 6.2 + b * 1.25, 4.6 + k * 1.02, z - (rows - 1) * 0.62 + r * 1.24]); }
+  add(new THREE.BoxGeometry(3.2, 6.4, 6.6), houseM, -len / 2 + 2.6, 7.2, 0, s);
+  add(new THREE.BoxGeometry(3.8, 0.6, 8.2), houseM, -len / 2 + 2.6, 10.6, 0, s);
+  add(new THREE.CylinderGeometry(0.7, 0.85, 3, 10), funnelM, -len / 2 + 1.2, 10.9, side * 1.8, s);
+  scene.add(s);
+}
+pier(1); pier(-1);
+for (let i = 0; i < 18; i++) {
+  const side = i < 9 ? 1 : -1, j = i % 9, x = X0 + 16 + j * BERTH;
+  const idle = i >= ACTUAL; crane(x - 6, side, idle || (i * 5) % 3 === 0); crane(x + 7, side, idle || (i * 7) % 4 === 1);
+  if (i < ACTUAL) ship(x, side, 27 + rnd() * 3);
+  else for (const d of [-9, 9]) add(new THREE.CylinderGeometry(0.35, 0.4, 0.8, 8), std('#c8b54a', 0.6), x + d, 1.8, side * (EDGE + 0.9));
+  berths.push(new THREE.Vector3(x, 13, side * (EDGE - 4.2)));
+}
+for (const [list, geo] of [[yardList, yardBox], [deckList, deckBox]]) list.forEach((pts, ci) => { if (!pts.length) return; const im = new THREE.InstancedMesh(geo, mats[ci], pts.length); const m = new THREE.Matrix4();
+  pts.forEach((p, i) => { m.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, m); }); im.castShadow = im.receiveShadow = true; scene.add(im); });
+for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), std('#2c2e37', 1)); m.scale.set(140 + rnd() * 120, 26 + rnd() * 34, 70); m.position.set(380 + rnd() * 260, -6, -520 + i * 80); scene.add(m); }
+
+const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gg = gc.getContext('2d');
+const grd = gg.createRadialGradient(64, 64, 0, 64, 64, 64); grd.addColorStop(0, 'rgba(255,220,160,1)'); grd.addColorStop(0.25, 'rgba(255,190,120,0.45)'); grd.addColorStop(1, 'rgba(255,170,90,0)');
+gg.fillStyle = grd; gg.fillRect(0, 0, 128, 128);
+const glowMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+scene.children.filter(o => o.material === lampM).forEach(l => { const sp = new THREE.Sprite(glowMat); sp.position.copy(l.position); sp.scale.set(16, 16, 1); scene.add(sp);
+  const pl = new THREE.PointLight('#ffc98a', 260, 40, 2); pl.position.copy(l.position); pl.position.y -= 2; scene.add(pl); });
+for (const m of scene.children) if (m.isGroup) m.traverse(o => { if (o.material === houseM && rnd() < 0.5) { const w = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.5, 6.7), new THREE.MeshBasicMaterial({ color: '#ffd89a', toneMapped: false })); w.position.copy(o.position); w.position.y += 1.6; m.add(w); } });
+renderer.render(scene, camera);
+const pts = berths.map(v => { const p = v.clone().project(camera); return [Math.round((p.x + 1) / 2 * W), Math.round((1 - p.y) / 2 * H)]; });
+document.getElementById('out').textContent = 'BERTHS=' + JSON.stringify(pts);
+</script></body></html>

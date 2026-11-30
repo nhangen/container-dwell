@@ -1,0 +1,23 @@
+{
+  "name": "berth-watch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/build-data.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/build-data.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "pretest": "node scripts/build-data.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "three": "0.177.0"
+  },
+  "devDependencies": {
+    "happy-dom": "^20.14.6",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

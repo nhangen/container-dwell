@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Berth Watch replay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@300;500;600;700&amp;family=Saira+Semi+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#29d9ff}a:hover{color:#f5f8fb}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #05070a; color: #f5f8fb; font: 14px/1.4 'Saira Semi Condensed', sans-serif; font-variant-numeric: tabular-nums">
+
+<video src="{{ stageSrc }}" poster="{{ stagePoster }}" autoplay muted loop playsinline aria-label="{{ stageAlt }}" style="position: absolute; left: 0; top: 0; width: 1440px; height: 900px; object-fit: cover"></video>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 220px; background: linear-gradient(rgba(2,4,7,0.72), rgba(2,4,7,0))"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 30px; height: 200px; background: linear-gradient(rgba(5,7,10,0), rgba(5,7,10,0.9) 65%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; right: 0; bottom: 30px; box-shadow: inset 0 0 140px rgba(255,20,60,0.32)"></div>
+
+<sc-for list="{{ tags }}" as="t" hint-placeholder-count="5">
+<div style="{{ t.box }}">
+<div style="{{ t.chip }}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font: 700 13px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.1em; white-space: nowrap">{{ t.name }}<span style="{{ t.countStyle }}">{{ t.count }}</span></div>
+<div style="display: flex; gap: 3px; margin-top: 4px">
+<sc-for list="{{ t.pips }}" as="p" hint-placeholder-count="4">
+<span title="{{ p.title }}" style="{{ p.style }}"></span>
+</sc-for>
+</div>
+</div>
+<div aria-hidden="true" style="{{ t.stem }}"></div>
+</div>
+</sc-for>
+
+<div style="position: absolute; left: 16px; top: 16px; width: 286px; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 14px 9px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#ff7a1a, #ff7a1a) left top / 22px 2px no-repeat, linear-gradient(#ff7a1a, #ff7a1a) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<div style="font: 700 21px/1.05 'Saira Condensed', sans-serif; letter-spacing: 0.2em">BERTH <span style="color: #ff7a1a">WATCH</span></div>
+<span style="font: 600 11.5px 'Saira Condensed', sans-serif; letter-spacing: 0.12em; color: #29d9ff">DAY 112 / 115</span>
+</div>
+<div style="font: 500 13.5px/1.2 'Saira Condensed', sans-serif; letter-spacing: 0.04em; color: #9aa8b5">Port of Los Angeles · Fri, Nov 20, 2026</div>
+</div>
+
+<div style="padding: 8px 10px 9px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: rgba(6,9,13,0.72)">
+<div style="display: flex; justify-content: space-between; font: 700 12px 'Saira Condensed', sans-serif; letter-spacing: 0.16em; color: #9aa8b5"><span><span style="color: #ff7a1a">//</span> FORECASTS</span><span style="letter-spacing: 0.06em">ACTUAL <b style="color: #ff7a1a">16</b></span></div>
+<div style="display: flex; flex-direction: column; gap: 3px; margin-top: 5px">
+<sc-for list="{{ models }}" as="m" hint-placeholder-count="6">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.pressed }}" title="{{ m.role }}" style="{{ m.card }}">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="flex: 1; min-width: 0; font: 600 14px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.05em">{{ m.name }}</span>
+<span style="font: 600 12px 'Saira Condensed', sans-serif; color: #ff6b80">{{ m.err }}</span>
+<span style="width: 40px; text-align: right; font: 500 19px/1 'Saira Condensed', sans-serif; color: #29d9ff">{{ m.pred }}</span>
+</div>
+<div style="{{ m.barWrap }}">
+<sc-for list="{{ m.segs }}" as="g" hint-placeholder-count="18">
+<span style="{{ g.style }}"></span>
+</sc-for>
+</div>
+</button>
+</sc-for>
+</div>
+<div style="margin-top: 5px; font-size: 11.5px; color: #9aa8b5">Ships each model expected today. Pick one to see its misses. Avg miss {{ selMae }} ships a day.</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 460px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="align-self: stretch; text-align: center; padding: 4px 34px 6px; background: linear-gradient(90deg, rgba(110,0,24,0), rgba(110,0,24,0.9) 14%, rgba(110,0,24,0.9) 86%, rgba(110,0,24,0)); border-top: 1px solid #ff2e4c; border-bottom: 1px solid #ff2e4c">
+<div style="font: 700 24px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.18em">SURGE DAY</div>
+<div style="font-size: 13px; color: #ffd5dc">16 ships docked, but every model expected 11 or 12.</div>
+</div>
+<div style="display: flex; gap: 12px; font: 600 12px 'Saira Condensed', sans-serif; letter-spacing: 0.08em; text-shadow: 0 1px 6px #000">
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; background: #29d9ff"></span>EXPECTED BY {{ selName }}</span>
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; background: #ff2e4c; box-shadow: 0 0 6px #ff2e4c"></span>UNEXPECTED</span>
+<span style="display: flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border: 1px dashed #bcc7d1; box-sizing: border-box"></span>EMPTY BERTH</span>
+</div>
+</div>
+
+<div style="position: absolute; right: 16px; top: 16px; width: 262px; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 12px 10px; border: 1px solid rgba(255,46,76,0.65); backdrop-filter: blur(10px); background: linear-gradient(#ff2e4c, #ff2e4c) left top / 22px 2px no-repeat, linear-gradient(#ff2e4c, #ff2e4c) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="font: 300 52px/0.9 'Saira Condensed', sans-serif; color: #ff2e4c; text-shadow: 0 0 18px rgba(255,46,76,0.7)">16</div>
+<div style="flex: 1; min-width: 0">
+<div style="font: 700 14px 'Saira Condensed', sans-serif; letter-spacing: 0.18em">SHIPS AT BERTH</div>
+<div style="display: flex; gap: 2px; height: 9px; margin-top: 4px; transform: skewX(-18deg)">
+<sc-for list="{{ berthSegs }}" as="g" hint-placeholder-count="18">
+<span style="{{ g.style }}"></span>
+</sc-for>
+</div>
+<div style="margin-top: 3px; font-size: 11.5px; color: #9aa8b5">16 of 18 berths · 5 left today</div>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 7px; font-size: 11.5px; color: #9aa8b5">
+<span><b style="font: 500 16px 'Saira Condensed', sans-serif; color: #f5f8fb">0</b> offshore</span>
+<span><b style="font: 500 16px 'Saira Condensed', sans-serif; color: #f5f8fb">3.4</b> days at berth</span>
+<span><b style="font: 500 16px 'Saira Condensed', sans-serif; color: #f5f8fb">11.7</b> 20-day avg</span>
+</div>
+</div>
+<div style="padding: 8px 12px 9px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: rgba(6,9,13,0.72)">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="font: 700 12px 'Saira Condensed', sans-serif; letter-spacing: 0.16em; color: #9aa8b5"><span style="color: #ff7a1a">//</span> 95% RANGE · SARIMAX</div>
+<span style="padding: 0 6px; border: 1px solid #ff2e4c; color: #ff6b80; font: 600 11px 'Saira Condensed', sans-serif; letter-spacing: 0.12em">MISSED</span>
+</div>
+<div style="position: relative; height: 18px; margin-top: 6px">
+<div style="position: absolute; left: 0; right: 0; top: 7px; height: 4px; background: rgba(220,232,245,0.16)"></div>
+<div style="position: absolute; left: 43.1%; width: 38.8%; top: 3px; height: 12px; background: rgba(41,217,255,0.22); border: 1px solid #29d9ff; box-sizing: border-box"></div>
+<div style="position: absolute; left: 88.9%; top: 0; width: 3px; height: 18px; margin-left: -1px; background: #ff2e4c; box-shadow: 0 0 10px #ff2e4c"></div>
+</div>
+<div style="display: flex; justify-content: space-between; font: 600 11px 'Saira Condensed', sans-serif; color: #9aa8b5"><span>0</span><span>7.8 to 14.7</span><span>18</span></div>
+<div style="margin-top: 3px; font-size: 11.5px; color: #c3ced8">Held on <b style="color: #f5f8fb">81%</b> of days, short of its 95% goal.</div>
+</div>
+</div>
+
+<div style="position: absolute; left: 16px; right: 16px; bottom: 38px; display: grid; grid-template-columns: 330px minmax(0, 1fr) 290px; gap: 12px; align-items: stretch">
+<div style="padding: 8px 12px; display: flex; align-items: center; gap: 8px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#ff7a1a, #ff7a1a) left top / 22px 2px no-repeat, linear-gradient(#ff7a1a, #ff7a1a) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)">
+<sc-for list="{{ speeds }}" as="sp" hint-placeholder-count="4">
+<button type="button" aria-label="{{ sp.label }}" aria-pressed="{{ sp.pressed }}" onClick="{{ sp.pick }}" style="{{ sp.style }}">{{ sp.text }}</button>
+</sc-for>
+<div style="margin-left: auto; text-align: right">
+<div style="font: 500 19px/1.1 'Saira Condensed', sans-serif">NOV 20</div>
+<div style="font-size: 12px; color: #9aa8b5">3 days per second</div>
+</div>
+</div>
+
+<div style="padding: 8px 14px 10px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: rgba(6,9,13,0.72)">
+<div style="display: flex; justify-content: space-between; font: 700 12px 'Saira Condensed', sans-serif; letter-spacing: 0.16em; color: #9aa8b5">
+<span><span style="color: #ff7a1a">//</span> LAST TWO WEEKS</span>
+<span style="display: flex; gap: 14px; letter-spacing: 0.08em"><span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 12px; background: rgba(220,232,245,0.5)"></span>SHIPS DOCKED</span><span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 2px; background: #29d9ff"></span>{{ selName }} FORECAST</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 6px">
+<sc-for list="{{ week }}" as="w" hint-placeholder-count="10">
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div style="position: relative; height: 58px">
+<div style="{{ w.bar }}"></div>
+<div style="{{ w.tick }}"></div>
+</div>
+<div style="{{ w.label }}">{{ w.day }}</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="padding: 7px 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#f5f8fb, #f5f8fb) right bottom / 14px 1px no-repeat, linear-gradient(#f5f8fb, #f5f8fb) right bottom / 1px 14px no-repeat, rgba(6,9,13,0.72)">
+<sc-for list="{{ views }}" as="v" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{ v.pressed }}" onClick="{{ v.pick }}" style="{{ v.style }}"><span style="font: 700 11px 'Saira Condensed', sans-serif; border: 1px solid currentColor; padding: 0 4px; opacity: 0.72">{{ v.key }}</span>{{ v.text }}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; min-height: 30px; padding: 3px 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #000000; border-top: 1px solid rgba(220,232,245,0.16); font-size: 12px; line-height: 1.25; color: #bcc7d1">
+<span><span style="color: #29d9ff">Recorded:</span> ship counts, departures, forecasts, and ranges from the 2026 walk-forward test.</span>
+<span><span style="color: #ff7a1a">Illustration:</span> harbor layout simplified from the public port map; ship, crane, and truck motion is a looping time-lapse; which terminal each ship uses and which count as unexpected. Containers: <a href="https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5" style="color: #bcc7d1">"Container Pack" by drcrazzie</a>, <a href="https://creativecommons.org/licenses/by/4.0/" style="color: #bcc7d1">CC BY 4.0</a>, resized. Ships and cranes: "SCS Aberfan" by martyn169, "SY Carola" by ScottishMaritimeMuseum, "Hero prop - Harbour Crane" by assetfactory, and a ship deck crane, from Sketchfab, sliced into parts.</span>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'RidgeCV', speed: 2, view: 0 };
+  }
+  renderVals() {
+    var self = this;
+    var actual = 16, maxV = 18;
+    var models = [
+      { id: 'RidgeCV', role: 'Linear model', pred: 11.41, mae: 1.75 },
+      { id: 'HistGBR', role: 'Gradient boosting', pred: 11.81, mae: 1.78 },
+      { id: 'SARIMAX', role: 'Seasonal time series', pred: 11.24, mae: 1.80 },
+      { id: 'RandomForest', role: 'Random forest', pred: 11.93, mae: 1.83 },
+      { id: 'Persistence', role: 'Same as yesterday', pred: 12, mae: 2.25 },
+      { id: 'DOWMean', role: 'Weekday average', pred: 11.87, mae: 2.28 }
+    ];
+    var week = [
+      ['F 6', 14, { RidgeCV: 12.7, SARIMAX: 13.3, HistGBR: 12.6, RandomForest: 12.7, Persistence: 13, DOWMean: 11.8 }],
+      ['M 9', 12, { RidgeCV: 9.5, SARIMAX: 9.4, HistGBR: 10.6, RandomForest: 10.2, Persistence: 14, DOWMean: 9.2 }],
+      ['T 10', 12, { RidgeCV: 9.8, SARIMAX: 9.1, HistGBR: 11.6, RandomForest: 12.1, Persistence: 12, DOWMean: 9.0 }],
+      ['TH 12', 11, { RidgeCV: 14.1, SARIMAX: 12.8, HistGBR: 13.6, RandomForest: 13.1, Persistence: 12, DOWMean: 12.8 }],
+      ['F 13', 13, { RidgeCV: 12.9, SARIMAX: 13.1, HistGBR: 13.1, RandomForest: 12.6, Persistence: 11, DOWMean: 11.8 }],
+      ['M 16', 8, { RidgeCV: 11.1, SARIMAX: 11.4, HistGBR: 11.1, RandomForest: 11.1, Persistence: 13, DOWMean: 9.3 }],
+      ['T 17', 10, { RidgeCV: 9.9, SARIMAX: 9.6, HistGBR: 10.3, RandomForest: 10.3, Persistence: 8, DOWMean: 9.1 }],
+      ['W 18', 11, { RidgeCV: 12.4, SARIMAX: 12.9, HistGBR: 12.6, RandomForest: 12.1, Persistence: 10, DOWMean: 11.8 }],
+      ['TH 19', 12, { RidgeCV: 12.5, SARIMAX: 12.5, HistGBR: 12.6, RandomForest: 12.3, Persistence: 11, DOWMean: 12.7 }],
+      ['F 20', 16, { RidgeCV: 11.4, SARIMAX: 11.2, HistGBR: 11.8, RandomForest: 11.9, Persistence: 12, DOWMean: 11.9 }]
+    ];
+    var pos = [[55,366],[126,365],[195,364],[111,379],[193,377],[594,398],[612,405],[632,414],[657,425],[699,443],[737,459],[784,480],[1151,523],[1291,564],[1490,621],[1796,709],[2325,862],[3464,1191]];
+    var terms = [
+      { name: 'TRAPAC', sub: 'West Basin', first: 1, last: 3 },
+      { name: 'YANG MING', sub: 'West Basin', first: 4, last: 5 },
+      { name: 'YUSEN', sub: 'Terminal Island', first: 6, last: 9 },
+      { name: 'EVERPORT', sub: 'Terminal Island', first: 10, last: 12 },
+      { name: 'APM PIER 400', sub: 'Terminal Island', first: 13, last: 18 }
+    ];
+    var sel = models.filter(function (m) { return m.id === self.state.sel; })[0] || models[0];
+    var expected = Math.round(sel.pred);
+    // Docked berths in the order their ships arrived; the ones past the model's count are the surprises.
+    var arrival = [6, 10, 13, 1, 7, 11, 14, 4, 8, 12, 15, 2, 9, 16, 5, 17];
+    var rank = {}; arrival.forEach(function (b, k) { rank[b] = k; });
+    var blocks = [[16, 16, 302, 330], [490, 16, 950, 104], [1162, 16, 1424, 262], [0, 772, 1440, 900]];
+    var placed = [];
+    var hits = function (r) { return blocks.concat(placed).some(function (b) { return r[0] < b[2] + 6 && r[2] + 6 > b[0] && r[1] < b[3] + 6 && r[3] + 6 > b[1]; }); };
+    var tags = [];
+    terms.forEach(function (t) {
+      var vis = [];
+      for (var b = t.first; b <= t.last; b++) { var q = pos[b - 1]; if (q[0] > 20 && q[0] < 1420 && q[1] > 0 && q[1] < 770) vis.push(q); }
+      if (!vis.length) return;
+      var ax = vis.reduce(function (a, q) { return a + q[0]; }, 0) / vis.length, ay = Math.min.apply(null, vis.map(function (q) { return q[1]; }));
+      var n = t.last - t.first + 1, w = Math.round(Math.max(t.name.length * 9 + 92, n * 17 + 24)), h = 42;
+      var cands = [];
+      [18, 44, 70].forEach(function (st) { [0, 60, -60, 120, -120].forEach(function (dx) { cands.push({ dx: dx, st: st, up: true }, { dx: dx, st: st, up: false }); }); });
+      var c = cands.filter(function (o) { var x0 = Math.round(ax - w / 2 + o.dx), y0 = o.up ? ay - o.st - h : ay + o.st; return x0 > 4 && x0 + w < 1436 && !hits([x0, y0, x0 + w, y0 + h]); })[0] || cands[0];
+      var x = Math.round(ax - w / 2 + c.dx), up = c.up, stem = c.st, y = up ? ay - stem - h : ay + stem;
+      placed.push([x, y, x + w, y + h]);
+      var docked = 0, miss = 0;
+      var pips = [];
+      for (var b2 = t.first; b2 <= t.last; b2++) {
+        var k = rank[b2], isD = k !== undefined, isM = isD && k >= expected;
+        if (isD) docked++; if (isM) miss++;
+        pips.push({ title: 'Berth ' + b2 + (isD ? (isM ? ': unexpected ship' : ': ship expected') : ': empty'),
+          style: 'width: 14px; height: 10px; box-sizing: border-box; ' + (!isD ? 'border: 1px dashed rgba(220,232,245,0.6);' : isM ? 'background: #ff2e4c; box-shadow: 0 0 6px #ff2e4c;' : 'background: #29d9ff;') });
+      }
+      tags.push({ name: t.name, pips: pips,
+        count: miss ? miss + ' UNEXPECTED' : docked + '/' + n,
+        countStyle: 'font-size: 11.5px; letter-spacing: 0.06em; color: ' + (miss ? '#ff6b80' : '#9aa8b5') + ';',
+        box: 'position: absolute; left: ' + x + 'px; top: ' + (up ? y : ay) + 'px; width: ' + w + 'px; display: flex; flex-direction: ' + (up ? 'column' : 'column-reverse') + '; align-items: center;',
+        chip: 'box-sizing: border-box; width: 100%; padding: 5px 8px 6px; background: rgba(5,7,10,0.78); border-left: 2px solid ' + (miss ? '#ff2e4c' : '#29d9ff') + '; color: #e4f2ff;' + (miss ? ' box-shadow: 0 0 14px rgba(255,46,76,0.45);' : ''),
+        stem: 'width: 1px; height: ' + stem + 'px; margin-left: ' + Math.round(2 * (ax - (x + w / 2))) + 'px; background: ' + (miss ? '#ff2e4c' : 'rgba(41,217,255,0.7)') + ';'
+      });
+    });
+
+    var segFor = function (n, color, goal) {
+      var out = [];
+      for (var s = 0; s < maxV; s++) {
+        var full = s < n, isGoal = s === goal - 1;
+        var st = 'flex: 1; box-sizing: border-box; ';
+        if (full) st += 'background: ' + color + '; border: 1px solid ' + color + ';';
+        else if (isGoal) st += 'border: 1px dashed #ff7a1a;';
+        else st += 'border: 1px solid rgba(220,232,245,0.34);';
+        if (full && isGoal) st += 'outline: 1px dashed #ff7a1a; outline-offset: 1px;';
+        out.push({ style: st });
+      }
+      return out;
+    };
+
+    var speedDefs = [
+      { v: 0, label: 'Pause', text: 'PAUSE' },
+      { v: 1, label: 'One day per second', text: '1X' },
+      { v: 2, label: 'Three days per second', text: '3X' },
+      { v: 3, label: 'Ten days per second', text: '10X' }
+    ];
+    var keyBase = 'min-height: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; font: 600 14px Saira Condensed, sans-serif; letter-spacing: 0.07em; white-space: nowrap; ';
+    var on = 'background: #ff7a1a; border: 1px solid #ff7a1a; color: #0a0400; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);';
+    var off = 'background: rgba(220,232,245,0.05); border: 1px solid rgba(220,232,245,0.16); color: #f5f8fb;';
+    var viewDefs = ['HARBOR', 'QUAY A', 'QUAY B', 'MAP'];
+
+    return {
+      selName: sel.id,
+      selMae: sel.mae.toFixed(2),
+      tags: self.state.view === 1 ? [] : tags,
+      stageSrc: self.state.view === 1 ? '/_blob/862aca9a8466d88458a0e027c40bafa3' : '/_blob/4df883a27b4f951800a01e3b7bb5a983',
+      stagePoster: self.state.view === 1 ? '/_blob/b28083f3af6776a79fe15f7b9725b1a3' : '/_blob/0db378b4f1d61ae2d3c8cb6979e103d9',
+      stageAlt: self.state.view === 1 ? 'Looping close view up the Main Channel at dusk: cranes lift containers between ships and trucks, and ships sail past under red gantry cranes at the Yusen terminal on Terminal Island, the green Vincent Thomas Bridge behind, and a cruise ship at the World Cruise Center' : 'Looping view of the Port of Los Angeles at dusk from over the outer harbor, with ships sailing in and out with tugs: San Pedro on the left, the Main Channel with a departing ship and tugs, the Terminal Island and Pier 400 terminals on the right, West Basin and the Vincent Thomas Bridge beyond',
+      berthSegs: segFor(actual, '#ff2e4c', 0),
+      week: week.map(function (d, idx) {
+        var today = idx === week.length - 1, f = d[2][sel.id];
+        return {
+          day: d[0],
+          bar: 'position: absolute; left: 22%; right: 22%; bottom: 0; height: ' + (d[1] / maxV * 100) + '%; background: ' + (today ? '#ff2e4c' : 'rgba(220,232,245,0.42)') + ';' + (today ? ' box-shadow: 0 0 10px rgba(255,46,76,0.6);' : ''),
+          tick: 'position: absolute; left: 8%; right: 8%; bottom: ' + (f / maxV * 100) + '%; height: 2px; background: #29d9ff; box-shadow: 0 0 6px #29d9ff;',
+          label: 'text-align: center; font: 600 11.5px Saira Condensed, sans-serif; letter-spacing: 0.08em; color: ' + (today ? '#ff6b80' : '#9aa8b5') + ';'
+        };
+      }),
+      speeds: speedDefs.map(function (s) {
+        var a = self.state.speed === s.v;
+        return { label: s.label, text: s.text, pressed: a ? 'true' : 'false', pick: function () { self.setState({ speed: s.v }); }, style: keyBase + 'min-width: 48px; ' + (a ? on : off) };
+      }),
+      views: viewDefs.map(function (t, i) {
+        var a = self.state.view === i;
+        return { text: t, key: String(i + 1), pressed: a ? 'true' : 'false', pick: function () { self.setState({ view: i }); }, style: keyBase + (a ? on : off) };
+      }),
+      models: models.map(function (m) {
+        var a = m.id === sel.id, diff = m.pred - actual;
+        return {
+          name: m.id, role: m.role, pred: m.pred.toFixed(1), mae: m.mae.toFixed(2),
+          pressed: a ? 'true' : 'false',
+          err: diff < 0 ? (-diff).toFixed(1) + ' short' : diff.toFixed(1) + ' over',
+          segs: segFor(Math.round(m.pred), a ? '#29d9ff' : 'rgba(41,217,255,0.45)', actual),
+          pick: function () { self.setState({ sel: m.id }); },
+          card: 'display: block; width: 100%; padding: 4px 8px 5px; cursor: pointer; text-align: left; color: #f5f8fb; ' + (a ? 'background: rgba(41,217,255,0.1); border: 1px solid #29d9ff;' : 'background: rgba(220,232,245,0.04); border: 1px solid rgba(220,232,245,0.12);'),
+          barWrap: a ? 'display: flex; gap: 2px; height: 6px; margin-top: 4px; transform: skewX(-18deg)' : 'display: none'
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
