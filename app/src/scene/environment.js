@@ -1,19 +1,14 @@
 import * as THREE from 'three';
 
-export const VIEW_PRESETS = {
-  harbor: {
-    pos: [-700, 430, 5000],
-    lookAt: [330, -30, 1350],
-    sunTarget: [0, 0, 1500],
-    shadowBounds: { left: -3400, right: 3400, top: 3400, bottom: -3400 },
-  },
-  quay: {
-    pos: [-150, 40, 1600],
-    lookAt: [150, 16, 760],
-    sunTarget: [100, 0, 900],
-    shadowBounds: { left: -900, right: 900, top: 900, bottom: -900 },
-  },
-};
+export const HARBOR_OFFSET = [-2300, 2100, 700];
+export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 0, 760] };
+
+export function viewPose(view, dockCenterPt) {
+  if (view === 'quay') return QUAY_POSE;
+  if (view !== 'harbor') throw new Error(`Unknown view: ${view}`);
+  const [x, y, z] = dockCenterPt;
+  return { pos: [x + HARBOR_OFFSET[0], y + HARBOR_OFFSET[1], z + HARBOR_OFFSET[2]], lookAt: [x, y, z] };
+}
 
 export function createEnvironment(canvas, width, height) {
   const gl = canvas.getContext('webgl2', {
@@ -129,18 +124,6 @@ export function createEnvironment(canvas, width, height) {
   scene.add(water);
 
   return { renderer, scene, camera, sun, sunDir, waterMat, std, add };
-}
-
-export function setCameraView(env, view) {
-  const preset = VIEW_PRESETS[view] || VIEW_PRESETS.harbor;
-  env.camera.position.set(...preset.pos);
-  env.camera.lookAt(...preset.lookAt);
-  env.camera.updateMatrixWorld();
-
-  env.sun.target.position.set(...preset.sunTarget);
-  env.sun.position.copy(env.sun.target.position).addScaledVector(env.sunDir, 6000);
-  Object.assign(env.sun.shadow.camera, preset.shadowBounds);
-  env.sun.shadow.camera.updateProjectionMatrix();
 }
 
 export function addLampGlows(scene, lamps, lampM, camera) {

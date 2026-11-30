@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRng } from './rng.js';
-import { createEnvironment, setCameraView, addLampGlows } from './environment.js';
+import { createEnvironment, viewPose, addLampGlows } from './environment.js';
+import { createCameraRig, dockCenter } from './cameraRig.js';
 import { buildHarbor, QUAY } from './harbor.js';
 import { buildTerminals, v3 } from './terminals.js';
 import { buildYardContainers, NAMES40, NAMES20 } from './yard.js';
@@ -18,6 +19,7 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
   }
 
   const { renderer, scene, camera, waterMat, std, add } = env;
+  let rig = null;
   try {
     const rnd = createRng(7);
     const M = PM.mats();
@@ -40,8 +42,13 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
     const { movers, crafts } = buildTraffic(scene, M, std, add, rnd);
     const rtgs = buildRtgs(scene, blocks, v3, std, add, rnd);
 
-    // Set initial camera before yard/lamp distance sorting
-    setCameraView(env, initialView);
+    const dock = dockCenter(berthSlots);
+    rig = createCameraRig(env, canvas, { bounds: dock.bounds });
+    const setView = (view) => {
+      const pose = viewPose(view, dock.center);
+      rig.setPose(pose.pos, pose.lookAt);
+    };
+    setView(initialView);
 
     const PLACE = [
       ['aberfan', -320, -8, 3420, Math.PI / 2 - 0.08],
@@ -87,14 +94,13 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
 
     return {
       termDefs,
-      setView(view) {
-        setCameraView(env, view);
-      },
+      setView,
       setDay(dockedSet, simTime, instant = false) {
         applyDayShips(shipMgr, dockedSet, simTime, instant);
         setCranesDocked(cranes, dockedSet);
       },
       renderFrame(simTime) {
+        rig.update();
         updateMotion(simTime);
         updateShipTransitions(shipMgr, simTime);
         renderer.render(scene, camera);
@@ -110,10 +116,12 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
         });
       },
       dispose() {
+        rig.dispose();
         renderer.dispose();
       },
     };
   } catch (err) {
+    rig?.dispose();
     renderer.dispose();
     throw err;
   }
