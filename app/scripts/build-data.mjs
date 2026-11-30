@@ -24,6 +24,14 @@ function readCsv(filePath) {
   return parseCsv(fs.readFileSync(filePath, 'utf8'));
 }
 
+function finiteCell(row, column, filePath) {
+  const value = Number(row[column]);
+  if (row[column] === undefined || row[column] === '' || !Number.isFinite(value)) {
+    throw new Error(`build-data: ${column} is empty or not a number for ${row.date} in ${filePath}`);
+  }
+  return value;
+}
+
 function parseCsv(text) {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 2) return [];
@@ -49,16 +57,12 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
 
   const vesselsByDate = new Map();
   for (const r of readCsv(vesselsPath)) {
-    vesselsByDate.set(r.date, {
-      offshore: Number(r.vessels_anchor),
-      departed: Number(r.vessels_departed),
-      avgDaysAtBerth: Number(r.avg_days_berth),
-    });
+    vesselsByDate.set(r.date, r);
   }
 
   const roll20ByDate = new Map();
   for (const r of readCsv(datasetPath)) {
-    roll20ByDate.set(r.date, Number(r.berth_roll20));
+    roll20ByDate.set(r.date, r);
   }
 
   const mae = {};
@@ -108,7 +112,8 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
     }
 
     const v = vesselsByDate.get(r.target_date);
-    const roll20 = roll20ByDate.get(r.target_date);
+    const roll20Row = roll20ByDate.get(r.target_date);
+    const roll20 = roll20Row && roll20Row.berth_roll20 !== '' ? finiteCell(roll20Row, 'berth_roll20', datasetPath) : null;
     if (!v) {
       throw new Error(`build-data: no pola_daily_vessels row for ${r.target_date}`);
     }
@@ -122,10 +127,10 @@ export function buildReplayData(repoRoot = DEFAULT_ROOT) {
       preds,
       sarimaxLo95,
       sarimaxHi95,
-      offshore: v.offshore,
-      departed: v.departed,
-      avgDaysAtBerth: v.avgDaysAtBerth,
-      roll20: roll20 ?? null,
+      offshore: finiteCell(v, 'vessels_anchor', vesselsPath),
+      departed: finiteCell(v, 'vessels_departed', vesselsPath),
+      avgDaysAtBerth: finiteCell(v, 'avg_days_berth', vesselsPath),
+      roll20,
     };
   });
 

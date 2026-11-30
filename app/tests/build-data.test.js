@@ -61,7 +61,7 @@ describe('build-data input validation', () => {
   const roots = [];
   afterAll(() => roots.forEach((r) => fs.rmSync(r, { recursive: true, force: true })));
 
-  function makeRoot({ dropFile, editPreds } = {}) {
+  function makeRoot({ dropFile, editPreds, editVessels } = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'berth-replay-'));
     roots.push(root);
     for (const rel of [
@@ -74,6 +74,7 @@ describe('build-data input validation', () => {
       fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
       let text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
       if (editPreds && rel.endsWith('walkforward_predictions.csv')) text = editPreds(text);
+      if (editVessels && rel.endsWith('pola_daily_vessels.csv')) text = editVessels(text);
       fs.writeFileSync(path.join(root, rel), text);
     }
     return root;
@@ -105,6 +106,18 @@ describe('build-data input validation', () => {
     expect(last.targetDate).toBe('2026-11-25');
     expect(last.roll20).toBeNull();
     expect(data.days[0].roll20).toEqual(expect.any(Number));
+  });
+
+  it('fails when a vessel row has an empty offshore count', () => {
+    const blankLastAnchor = (text) => {
+      const lines = text.trimEnd().split('\n');
+      const col = lines[0].split(',').indexOf('vessels_anchor');
+      const cells = lines[lines.length - 1].split(',');
+      cells[col] = '';
+      lines[lines.length - 1] = cells.join(',');
+      return lines.join('\n') + '\n';
+    };
+    expect(() => buildReplayData(makeRoot({ editVessels: blankLastAnchor }))).toThrow(/vessels_anchor/);
   });
 
   it('fails when the SARIMAX interval columns are missing', () => {
