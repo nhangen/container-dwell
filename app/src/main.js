@@ -183,8 +183,9 @@ async function init() {
       dayAccum += rawDt * state.speed;
       if (dayAccum >= 1) {
         const steps = Math.floor(dayAccum);
-        dayAccum -= steps;
+        const remainder = dayAccum - steps;
         applyDay(state.dayIndex + steps, false);
+        dayAccum = remainder;
       }
     }
 
