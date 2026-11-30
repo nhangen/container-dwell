@@ -16,15 +16,6 @@ function formatWeekTick(iso) {
   return `${SHORT_DAYS[dt.getUTCDay()]} ${d}`;
 }
 
-const SURGE = '#f2b35b';
-
-const SPEED_DEFS = [
-  { v: 0, label: 'Pause', text: 'PAUSE', desc: 'Paused' },
-  { v: 1, label: 'One day per second', text: '1X', desc: '1 day per second' },
-  { v: 3, label: 'Three days per second', text: '3X', desc: '3 days per second' },
-  { v: 10, label: 'Ten days per second', text: '10X', desc: '10 days per second' },
-];
-
 export function nearestDayIndex(days, iso) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return -1;
@@ -34,6 +25,15 @@ export function nearestDayIndex(days, iso) {
   });
   return best;
 }
+
+const WARN_AMBER = '#f2b35b';
+
+const SPEED_DEFS = [
+  { v: 0, label: 'Pause', text: 'PAUSE', desc: 'Paused' },
+  { v: 1, label: 'One day per second', text: '1X', desc: '1 day per second' },
+  { v: 3, label: 'Three days per second', text: '3X', desc: '3 days per second' },
+  { v: 10, label: 'Ten days per second', text: '10X', desc: '10 days per second' },
+];
 
 const VIEW_DEFS = [
   { id: 'harbor', text: 'HARBOR', key: '1' },
@@ -125,7 +125,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
 
     <div style="position: absolute; left: 0; right: 0; top: 16px; margin: 0 auto; width: 460px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;">
       <div id="surge-banner" style="align-self: stretch; text-align: center; padding: 4px 34px 6px; background: linear-gradient(90deg, rgba(58,40,14,0), rgba(58,40,14,0.82) 14%, rgba(58,40,14,0.82) 86%, rgba(58,40,14,0)); border-top: 1px solid rgba(242,179,91,0.6); border-bottom: 1px solid rgba(242,179,91,0.6); display: none;">
-        <div style="font: 700 22px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.14em; color: #f2b35b;">SURGE DAY</div>
+        <div style="font: 700 22px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.14em; color: #f2b35b;">WARN_AMBER DAY</div>
         <div id="surge-sub" style="font-size: 13px; color: #f3e3c8;"></div>
       </div>
       <div style="display: flex; gap: 12px; font: 600 12px 'Saira Condensed', sans-serif; letter-spacing: 0.08em; text-shadow: 0 1px 6px #000;">
@@ -172,7 +172,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     <div style="position: absolute; left: 16px; right: 16px; bottom: 38px; display: grid; grid-template-columns: 330px minmax(0, 1fr) 290px; gap: 12px; align-items: stretch;">
       <div style="padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; border: 1px solid rgba(220,232,245,0.16); backdrop-filter: blur(10px); background: linear-gradient(#ff7a1a, #ff7a1a) left top / 22px 2px no-repeat, linear-gradient(#ff7a1a, #ff7a1a) left top / 2px 22px no-repeat, rgba(6,9,13,0.72);">
         <div style="display: flex; gap: 6px;">
-          <button type="button" id="restart-btn" aria-label="Restart from the first day" title="Restart from the first day" style="min-height: 44px; min-width: 44px; padding: 0 8px; cursor: pointer; font: 600 14px 'Saira Condensed', sans-serif; letter-spacing: 0.07em; background: rgba(220,232,245,0.05); border: 1px solid rgba(220,232,245,0.16); color: #f5f8fb;">&#x23EE;</button>
+          <button type="button" id="restart-btn" aria-label="Restart from the first day" title="Restart from the first day">&#x23EE;</button>
           <div id="speed-btns" style="flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;"></div>
         </div>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
@@ -243,6 +243,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
   const btnOn =
     'background: #ff7a1a; border: 1px solid #ff7a1a; color: #0a0400; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);';
   const btnOff = 'background: rgba(220,232,245,0.05); border: 1px solid rgba(220,232,245,0.16); color: #f5f8fb;';
+  el.restartBtn.setAttribute('style', `${keyBase} min-width: 44px; ${btnOff}`);
 
   function updatePanels(state) {
     const day = replayData.days[state.dayIndex];
@@ -266,7 +267,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
         const a = m.id === selModel.id;
         const diff = pred - actual;
         const err = diff < 0 ? `${(-diff).toFixed(1)} short` : `${diff.toFixed(1)} over`;
-        const errColor = diff < 0 ? SURGE : '#9aa8b5';
+        const errColor = diff < 0 ? WARN_AMBER : '#9aa8b5';
         const cardStyle = `display: block; width: 100%; padding: 4px 8px 5px; cursor: pointer; text-align: left; color: #f5f8fb; ${
           a ? 'background: rgba(41,217,255,0.1); border: 1px solid #29d9ff;' : 'background: rgba(220,232,245,0.04); border: 1px solid rgba(220,232,245,0.12);'
         }`;
@@ -297,10 +298,10 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     }
     el.legendModel.textContent = selModel.id;
 
-    const accent = isSurge ? SURGE : '#29d9ff';
+    const accent = isSurge ? WARN_AMBER : '#29d9ff';
     el.berthCard.style.borderColor = isSurge ? 'rgba(242,179,91,0.5)' : 'rgba(220,232,245,0.16)';
     el.berthCard.style.background = isSurge
-      ? `linear-gradient(${SURGE}, ${SURGE}) left top / 22px 2px no-repeat, linear-gradient(${SURGE}, ${SURGE}) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)`
+      ? `linear-gradient(${WARN_AMBER}, ${WARN_AMBER}) left top / 22px 2px no-repeat, linear-gradient(${WARN_AMBER}, ${WARN_AMBER}) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)`
       : 'linear-gradient(#29d9ff, #29d9ff) left top / 22px 2px no-repeat, linear-gradient(#29d9ff, #29d9ff) left top / 2px 22px no-repeat, rgba(6,9,13,0.72)';
     el.berthActualNum.textContent = String(actual);
     el.berthActualNum.style.color = accent;
@@ -315,12 +316,12 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     const hi = Math.min(maxV, day.sarimaxHi95);
     const inRange = actual >= day.sarimaxLo95 && actual <= day.sarimaxHi95;
     el.sarimaxBadge.textContent = inRange ? 'IN RANGE' : 'MISSED';
-    el.sarimaxBadge.style.border = `1px solid ${inRange ? '#29d9ff' : SURGE}`;
-    el.sarimaxBadge.style.color = inRange ? '#29d9ff' : SURGE;
+    el.sarimaxBadge.style.border = `1px solid ${inRange ? '#29d9ff' : WARN_AMBER}`;
+    el.sarimaxBadge.style.color = inRange ? '#29d9ff' : WARN_AMBER;
     el.sarimaxBand.style.left = `${(lo / maxV) * 100}%`;
     el.sarimaxBand.style.width = `${Math.max(0, ((hi - lo) / maxV) * 100)}%`;
     el.sarimaxMarker.style.left = `${(actual / maxV) * 100}%`;
-    el.sarimaxMarker.style.background = inRange ? '#29d9ff' : SURGE;
+    el.sarimaxMarker.style.background = inRange ? '#29d9ff' : WARN_AMBER;
     el.sarimaxMarker.style.boxShadow = inRange ? '0 0 10px #29d9ff' : '0 0 6px rgba(242,179,91,0.5)';
     el.sarimaxRangeText.textContent = `${day.sarimaxLo95.toFixed(1)} to ${day.sarimaxHi95.toFixed(1)}`;
     el.sarimaxCoverage.innerHTML = `Held on <b style="color: #f5f8fb;">${Math.round(replayData.sarimaxCoverage * 100)}%</b> of days, short of its 95% goal.`;
@@ -353,9 +354,9 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     const daySlots = slice.map((d, idx) => {
       const today = idx === slice.length - 1;
       const f = d.preds[selModel.id];
-      const barBg = today ? (isSurge ? SURGE : '#29d9ff') : 'rgba(220,232,245,0.42)';
+      const barBg = today ? (isSurge ? WARN_AMBER : '#29d9ff') : 'rgba(220,232,245,0.42)';
       const barShadow = today ? (isSurge ? 'box-shadow: 0 0 6px rgba(242,179,91,0.35);' : 'box-shadow: 0 0 8px rgba(41,217,255,0.45);') : '';
-      const labelColor = today ? (isSurge ? SURGE : '#29d9ff') : '#9aa8b5';
+      const labelColor = today ? (isSurge ? WARN_AMBER : '#29d9ff') : '#9aa8b5';
       return {
         attrs: {
           'data-day': d.index,
@@ -401,14 +402,14 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
             const st = !p.isDocked
               ? 'border: 1px dashed rgba(220,232,245,0.6);'
               : p.isMiss
-                ? `background: ${SURGE};`
+                ? `background: ${WARN_AMBER};`
                 : 'background: #29d9ff;';
             return `<span title="${p.title}" style="width: 14px; height: 10px; box-sizing: border-box; pointer-events: auto; ${st}"></span>`;
           })
           .join('');
         const countStr = t.miss ? `${t.miss} UNEXPECTED` : `${t.docked}/${t.n}`;
-        const countColor = t.miss ? SURGE : '#9aa8b5';
-        const borderCol = t.miss ? SURGE : '#29d9ff';
+        const countColor = t.miss ? WARN_AMBER : '#9aa8b5';
+        const borderCol = t.miss ? WARN_AMBER : '#29d9ff';
         const stemColor = t.miss ? 'rgba(242,179,91,0.7)' : 'rgba(41,217,255,0.7)';
         const stemMargin = Math.round(2 * (t.ax - (t.x + t.w / 2)));
         return `
