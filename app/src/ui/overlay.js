@@ -51,6 +51,41 @@ function renderSegs(n, maxV, color, goal) {
   return html;
 }
 
+const renderedHtml = new WeakMap();
+
+function setHtml(el, html) {
+  if (renderedHtml.get(el) === html) return;
+  el.innerHTML = html;
+  renderedHtml.set(el, html);
+}
+
+// Buttons are reused rather than re-created so a click whose press spans a replay tick,
+// and keyboard focus, survive the update.
+function syncButtons(container, specs) {
+  while (container.children.length > specs.length) container.lastElementChild.remove();
+  while (container.children.length < specs.length) {
+    const btn = container.ownerDocument.createElement('button');
+    btn.type = 'button';
+    container.appendChild(btn);
+  }
+  specs.forEach((spec, i) => {
+    const btn = container.children[i];
+    for (const [name, value] of Object.entries(spec.attrs)) btn.setAttribute(name, String(value));
+    btn.setAttribute('style', spec.style);
+    btn.disabled = Boolean(spec.disabled);
+    setHtml(btn, spec.html);
+  });
+}
+
+function onButtonClick(container, attr, handler) {
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest(`button[${attr}]`);
+    if (!btn || btn.disabled || !container.contains(btn)) return;
+    const value = btn.getAttribute(attr);
+    if (value !== '') handler(value);
+  });
+}
+
 export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed, onSelectView, onSelectDay }) {
   const uiLayer = document.createElement('div');
   uiLayer.className = 'ui-layer';
@@ -209,8 +244,9 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     el.leftActual.textContent = String(actual);
     el.modelsNote.textContent = `Ships each model expected today. Pick one to see its misses. Avg miss ${selModel.mae.toFixed(2)} ships a day.`;
 
-    el.modelsList.innerHTML = replayData.models
-      .map((m) => {
+    syncButtons(
+      el.modelsList,
+      replayData.models.map((m) => {
         const pred = day.preds[m.id];
         const a = m.id === selModel.id;
         const diff = pred - actual;
@@ -220,22 +256,20 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
           a ? 'background: rgba(41,217,255,0.1); border: 1px solid #29d9ff;' : 'background: rgba(220,232,245,0.04); border: 1px solid rgba(220,232,245,0.12);'
         }`;
         const barWrap = a ? 'display: flex; gap: 2px; height: 6px; margin-top: 4px; transform: skewX(-18deg);' : 'display: none;';
-        return `
-          <button type="button" data-model="${m.id}" aria-pressed="${a}" title="${m.role}" style="${cardStyle}">
+        return {
+          attrs: { 'data-model': m.id, 'aria-pressed': a, title: m.role },
+          style: cardStyle,
+          html: `
             <div style="display: flex; align-items: center; gap: 8px;">
               <span style="flex: 1; min-width: 0; font: 600 14px/1.1 'Saira Condensed', sans-serif; letter-spacing: 0.05em;">${m.id}</span>
               <span style="font: 600 12px 'Saira Condensed', sans-serif; color: ${errColor};">${err}</span>
               <span style="width: 40px; text-align: right; font: 500 19px/1 'Saira Condensed', sans-serif; color: #29d9ff;">${pred.toFixed(1)}</span>
             </div>
             <div style="${barWrap}">${renderSegs(Math.round(pred), maxV, '#29d9ff', actual)}</div>
-          </button>
-        `;
-      })
-      .join('');
-
-    el.modelsList.querySelectorAll('button[data-model]').forEach((btn) => {
-      btn.addEventListener('click', () => onSelectModel(btn.dataset.model));
-    });
+          `,
+        };
+      }),
+    );
 
     // Surge banner & vignette
     el.surgeVignette.style.display = isSurge ? 'block' : 'none';
@@ -283,62 +317,71 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     const curSp = SPEED_DEFS.find((s) => s.v === state.speed) || SPEED_DEFS[1];
     el.speedDate.textContent = formatShortDate(day.targetDate);
     el.speedDesc.textContent = curSp.desc;
-    el.speedBtns.innerHTML = SPEED_DEFS.map((s) => {
-      const a = state.speed === s.v;
-      return `<button type="button" data-speed="${s.v}" aria-label="${s.label}" aria-pressed="${a}" style="${keyBase} min-width: 48px; ${a ? btnOn : btnOff}">${s.text}</button>`;
-    }).join('');
-    el.speedBtns.querySelectorAll('button[data-speed]').forEach((btn) => {
-      btn.addEventListener('click', () => onSelectSpeed(Number(btn.dataset.speed)));
-    });
+    syncButtons(
+      el.speedBtns,
+      SPEED_DEFS.map((s) => {
+        const a = state.speed === s.v;
+        return {
+          attrs: { 'data-speed': s.v, 'aria-label': s.label, 'aria-pressed': a },
+          style: `${keyBase} min-width: 48px; ${a ? btnOn : btnOff}`,
+          html: s.text,
+        };
+      }),
+    );
 
     // Last two weeks (trailing 10 business days)
     el.weekModel.textContent = selModel.id;
     const startIdx = Math.max(0, state.dayIndex - 9);
     const slice = replayData.days.slice(startIdx, state.dayIndex + 1);
     const padCount = 10 - slice.length;
-    let weekHtml = '';
-    for (let p = 0; p < padCount; p++) {
-      weekHtml += '<div style="display: flex; flex-direction: column; gap: 3px;"><div style="position: relative; height: 58px;"></div><div style="text-align: center; font: 600 11.5px Saira Condensed, sans-serif; color: #556;">—</div></div>';
-    }
-    slice.forEach((d, idx) => {
+    const padSlot = {
+      attrs: { 'data-day': '', title: '' },
+      style: 'background: none; border: none; padding: 0; cursor: default; display: flex; flex-direction: column; gap: 3px; color: inherit;',
+      disabled: true,
+      html: '<div style="position: relative; height: 58px;"></div><div style="text-align: center; font: 600 11.5px Saira Condensed, sans-serif; color: #556;">—</div>',
+    };
+    const daySlots = slice.map((d, idx) => {
       const today = idx === slice.length - 1;
       const f = d.preds[selModel.id];
       const barBg = today ? (isSurge ? '#ff2e4c' : '#29d9ff') : 'rgba(220,232,245,0.42)';
       const barShadow = today ? (isSurge ? 'box-shadow: 0 0 10px rgba(255,46,76,0.6);' : 'box-shadow: 0 0 8px rgba(41,217,255,0.45);') : '';
       const labelColor = today ? (isSurge ? '#ff6b80' : '#29d9ff') : '#9aa8b5';
-      weekHtml += `
-        <button type="button" data-day="${d.index}" title="${formatFullDate(d.targetDate)}: ${d.actual} actual, ${f.toFixed(1)} forecast" style="background: none; border: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: inherit;">
+      return {
+        attrs: { 'data-day': d.index, title: `${formatFullDate(d.targetDate)}: ${d.actual} actual, ${f.toFixed(1)} forecast` },
+        style: 'background: none; border: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: inherit;',
+        html: `
           <div style="position: relative; height: 58px; width: 100%;">
             <div style="position: absolute; left: 22%; right: 22%; bottom: 0; height: ${(d.actual / maxV) * 100}%; background: ${barBg}; ${barShadow}"></div>
             <div style="position: absolute; left: 8%; right: 8%; bottom: ${(f / maxV) * 100}%; height: 2px; background: #29d9ff; box-shadow: 0 0 6px #29d9ff;"></div>
           </div>
           <div style="text-align: center; font: 600 11.5px Saira Condensed, sans-serif; letter-spacing: 0.08em; color: ${labelColor};">${formatWeekTick(d.targetDate)}</div>
-        </button>
-      `;
+        `,
+      };
     });
-    el.weekGrid.innerHTML = weekHtml;
-    el.weekGrid.querySelectorAll('button[data-day]').forEach((btn) => {
-      btn.addEventListener('click', () => onSelectDay(Number(btn.dataset.day)));
-    });
+    syncButtons(el.weekGrid, [...Array(padCount).fill(padSlot), ...daySlots]);
 
     // View buttons
-    el.viewBtns.innerHTML = VIEW_DEFS.map((v) => {
-      const a = state.view === v.id;
-      return `<button type="button" data-view="${v.id}" aria-pressed="${a}" style="${keyBase} ${a ? btnOn : btnOff}"><span style="font: 700 11px 'Saira Condensed', sans-serif; border: 1px solid currentColor; padding: 0 4px; opacity: 0.72;">${v.key}</span>${v.text}</button>`;
-    }).join('');
-    el.viewBtns.querySelectorAll('button[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => onSelectView(btn.dataset.view));
-    });
+    syncButtons(
+      el.viewBtns,
+      VIEW_DEFS.map((v) => {
+        const a = state.view === v.id;
+        return {
+          attrs: { 'data-view': v.id, 'aria-pressed': a },
+          style: `${keyBase} ${a ? btnOn : btnOff}`,
+          html: `<span style="font: 700 11px 'Saira Condensed', sans-serif; border: 1px solid currentColor; padding: 0 4px; opacity: 0.72;">${v.key}</span>${v.text}`,
+        };
+      }),
+    );
   }
 
   function updateTags({ view, berthPositions, rank, expected }) {
     if (view === 'quay') {
-      el.tagsLayer.innerHTML = '';
+      setHtml(el.tagsLayer, '');
       return;
     }
     const positions = berthPositions || HARBOR_FALLBACK_POS;
     const tags = placeTerminalTags({ berthPositions: positions, rank, expected });
-    el.tagsLayer.innerHTML = tags
+    const tagsHtml = tags
       .map((t) => {
         const pipsHtml = t.pips
           .map((p) => {
@@ -367,7 +410,13 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
         `;
       })
       .join('');
+    setHtml(el.tagsLayer, tagsHtml);
   }
+
+  onButtonClick(el.modelsList, 'data-model', onSelectModel);
+  onButtonClick(el.speedBtns, 'data-speed', (v) => onSelectSpeed(Number(v)));
+  onButtonClick(el.weekGrid, 'data-day', (v) => onSelectDay(Number(v)));
+  onButtonClick(el.viewBtns, 'data-view', onSelectView);
 
   return { updatePanels, updateTags };
 }
