@@ -89,7 +89,6 @@ export function createCameraRig(env, canvas, { bounds, margin = 1500 }) {
       followSun();
     },
     dispose() {
-      controls.stopListenToKeyEvents();
       controls.dispose();
     },
   };
