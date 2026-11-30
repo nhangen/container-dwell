@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BASE_FOG_DENSITY } from './cameraRig.js';
 
 export const HARBOR_OFFSET = [-2300, 2100, 700];
 export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 0, 760] };
@@ -55,7 +56,7 @@ export function createEnvironment(canvas, width, height) {
   scene.environmentIntensity = 0.7;
   pm.dispose();
 
-  scene.fog = new THREE.FogExp2('#5b4c55', 0.00016);
+  scene.fog = new THREE.FogExp2('#5b4c55', BASE_FOG_DENSITY);
 
   scene.add(new THREE.HemisphereLight('#7f93b8', '#2b2520', 1.1));
   const sun = new THREE.DirectionalLight('#ffa866', 3.0);
