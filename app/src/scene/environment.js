@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export const HARBOR_OFFSET = [-2300, 2100, 700];
-export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 16, 760] };
+export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 0, 760] };
 
 export function viewPose(view, dockCenterPt) {
   if (view === 'quay') return QUAY_POSE;

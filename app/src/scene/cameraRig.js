@@ -42,7 +42,8 @@ export function createCameraRig(env, canvas, { bounds, margin = 1500 }) {
   // Past about 5500 m the FogExp2 density in environment.js hides more than half the harbor.
   controls.maxDistance = 5500;
   controls.minPolarAngle = 0.05;
-  controls.maxPolarAngle = 1.48;
+  // The quay close-up sits about 1.526 rad from vertical; a lower limit would lift it off the quay.
+  controls.maxPolarAngle = 1.53;
   controls.rotateSpeed = 0.6;
   controls.panSpeed = 1.2;
   controls.keyPanSpeed = 40;

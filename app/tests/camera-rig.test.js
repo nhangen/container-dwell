@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { dockCenter, clampTarget, shadowHalfSize } from '../src/scene/cameraRig.js';
-import { viewPose, HARBOR_OFFSET, QUAY_POSE } from '../src/scene/environment.js';
+import { viewPose, HARBOR_OFFSET } from '../src/scene/environment.js';
 
 const slots = [
   { pos: new THREE.Vector3(100, 0, 1000) },
@@ -65,8 +65,11 @@ describe('viewPose', () => {
     expect(pose.pos).toEqual([100 + HARBOR_OFFSET[0], HARBOR_OFFSET[1], 1300 + HARBOR_OFFSET[2]]);
   });
 
-  it('keeps the quay close-up and rejects unknown views', () => {
-    expect(viewPose('quay', [0, 0, 0])).toBe(QUAY_POSE);
+  it('returns the quay close-up regardless of the dock center', () => {
+    expect(viewPose('quay', [9, 9, 9])).toEqual({ pos: [-150, 40, 1600], lookAt: [150, 0, 760] });
+  });
+
+  it('rejects an unknown view', () => {
     expect(() => viewPose('orbit', [0, 0, 0])).toThrow(/Unknown view/);
   });
 });
