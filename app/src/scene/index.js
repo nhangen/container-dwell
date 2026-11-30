@@ -18,39 +18,39 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
   }
 
   const { renderer, scene, camera, waterMat, std, add } = env;
-  const rnd = createRng(7);
-  const M = PM.mats();
-  M.hull.side = THREE.DoubleSide;
-  M.glass.emissiveIntensity = 0.9;
-
-  const lampM = new THREE.MeshBasicMaterial({ color: '#fff0c8', toneMapped: false });
-  const lamps = [];
-
-  buildHarbor(scene, std, add, rnd, lamps);
-  const { berthSlots, termDefs, yardStacks, blocks, cranes } = buildTerminals(
-    scene,
-    M,
-    std,
-    add,
-    rnd,
-    lamps,
-    lampM,
-  );
-  const { movers, crafts } = buildTraffic(scene, M, std, add, rnd);
-  const rtgs = buildRtgs(scene, blocks, v3, std, add, rnd);
-
-  // Set initial camera before yard/lamp distance sorting
-  setCameraView(env, initialView);
-
-  const PLACE = [
-    ['aberfan', -320, -8, 3420, Math.PI / 2 - 0.08],
-    ['carola', -128, -1.6, 1900, 0.15],
-    ['harbour-crane', -215, QUAY, 1700, 0],
-    ['ship-crane', -215, QUAY, 1600, Math.PI],
-  ];
-
-  const packs = {};
   try {
+    const rnd = createRng(7);
+    const M = PM.mats();
+    M.hull.side = THREE.DoubleSide;
+    M.glass.emissiveIntensity = 0.9;
+
+    const lampM = new THREE.MeshBasicMaterial({ color: '#fff0c8', toneMapped: false });
+    const lamps = [];
+
+    buildHarbor(scene, std, add, rnd, lamps);
+    const { berthSlots, termDefs, yardStacks, blocks, cranes } = buildTerminals(
+      scene,
+      M,
+      std,
+      add,
+      rnd,
+      lamps,
+      lampM,
+    );
+    const { movers, crafts } = buildTraffic(scene, M, std, add, rnd);
+    const rtgs = buildRtgs(scene, blocks, v3, std, add, rnd);
+
+    // Set initial camera before yard/lamp distance sorting
+    setCameraView(env, initialView);
+
+    const PLACE = [
+      ['aberfan', -320, -8, 3420, Math.PI / 2 - 0.08],
+      ['carola', -128, -1.6, 1900, 0.15],
+      ['harbour-crane', -215, QUAY, 1700, 0],
+      ['ship-crane', -215, QUAY, 1600, Math.PI],
+    ];
+
+    const packs = {};
     await Promise.all([
       ...PLACE.map(async ([n, x, y, z, ry]) => {
         const g = await loadGLBScene(`${import.meta.env.BASE_URL}models/sliced/${n}.glb`);
@@ -64,57 +64,57 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
         packs[n] = p;
       }),
     ]);
+
+    buildYardContainers(scene, yardStacks, packs, camera, rnd);
+    const shipMgr = createDockedShips(scene, berthSlots, M, rnd);
+    const workers = buildCraneWorkers(cranes, shipMgr.allDeckStacks, packs, M, std, add, rnd);
+    addLampGlows(scene, lamps, lampM, camera);
+
+    const updateMotion = createMotionUpdater({
+      workers,
+      rtgs,
+      movers,
+      crafts,
+      waterMat,
+      v3,
+      QUAY,
+    });
+
+    updateMotion(0);
+    renderer.render(scene, camera);
+
+    const projVec = new THREE.Vector3();
+
+    return {
+      termDefs,
+      setView(view) {
+        setCameraView(env, view);
+      },
+      setDay(dockedSet, simTime, instant = false) {
+        applyDayShips(shipMgr, dockedSet, simTime, instant);
+        setCranesDocked(cranes, dockedSet);
+      },
+      renderFrame(simTime) {
+        updateMotion(simTime);
+        updateShipTransitions(shipMgr, simTime);
+        renderer.render(scene, camera);
+      },
+      projectBerths() {
+        return berthSlots.map((slot) => {
+          projVec.copy(slot.anchorPt).project(camera);
+          return [
+            Math.round(((projVec.x + 1) / 2) * width),
+            Math.round(((1 - projVec.y) / 2) * height),
+            projVec.z < 1 ? 1 : 0,
+          ];
+        });
+      },
+      dispose() {
+        renderer.dispose();
+      },
+    };
   } catch (err) {
     renderer.dispose();
     throw err;
   }
-
-  buildYardContainers(scene, yardStacks, packs, camera, rnd);
-  const shipMgr = createDockedShips(scene, berthSlots, M, rnd);
-  const workers = buildCraneWorkers(cranes, shipMgr.allDeckStacks, packs, M, std, add, rnd);
-  addLampGlows(scene, lamps, lampM, camera);
-
-  const updateMotion = createMotionUpdater({
-    workers,
-    rtgs,
-    movers,
-    crafts,
-    waterMat,
-    v3,
-    QUAY,
-  });
-
-  updateMotion(0);
-  renderer.render(scene, camera);
-
-  const projVec = new THREE.Vector3();
-
-  return {
-    termDefs,
-    setView(view) {
-      setCameraView(env, view);
-    },
-    setDay(dockedSet, simTime, instant = false) {
-      applyDayShips(shipMgr, dockedSet, simTime, instant);
-      setCranesDocked(cranes, dockedSet);
-    },
-    renderFrame(simTime) {
-      updateMotion(simTime);
-      updateShipTransitions(shipMgr, simTime);
-      renderer.render(scene, camera);
-    },
-    projectBerths() {
-      return berthSlots.map((slot) => {
-        projVec.copy(slot.anchorPt).project(camera);
-        return [
-          Math.round(((projVec.x + 1) / 2) * width),
-          Math.round(((1 - projVec.y) / 2) * height),
-          projVec.z < 1 ? 1 : 0,
-        ];
-      });
-    },
-    dispose() {
-      renderer.dispose();
-    },
-  };
 }
