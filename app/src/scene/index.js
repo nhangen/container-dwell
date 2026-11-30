@@ -54,13 +54,13 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
   try {
     await Promise.all([
       ...PLACE.map(async ([n, x, y, z, ry]) => {
-        const g = await loadGLBScene(`/models/sliced/${n}.glb`);
+        const g = await loadGLBScene(`${import.meta.env.BASE_URL}models/sliced/${n}.glb`);
         g.position.set(x, y, z);
         g.rotation.y = ry;
         scene.add(g);
       }),
       ...[...NAMES40, ...NAMES20].map(async (n) => {
-        const p = (await loadGLB(`/models/glb/${n}.glb`))[0];
+        const p = (await loadGLB(`${import.meta.env.BASE_URL}models/glb/${n}.glb`))[0];
         p.tint = avgColor(p.material.map);
         packs[n] = p;
       }),

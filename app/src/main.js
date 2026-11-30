@@ -3,11 +3,12 @@ import { assignBerths, computeBerthStatus } from './scene/dailyState.js';
 import { createOverlay } from './ui/overlay.js';
 import { loadReplayData } from './data.js';
 
+const BASE = import.meta.env.BASE_URL;
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
 const VIDEO_SOURCES = {
-  harbor: { src: '/video/la-harbor.mp4', poster: '/video/la-h5.jpg' },
-  quay: { src: '/video/la-quay.mp4', poster: '/video/la-h5quay.jpg' },
+  harbor: { src: `${BASE}video/la-harbor.mp4`, poster: `${BASE}video/la-h5.jpg` },
+  quay: { src: `${BASE}video/la-quay.mp4`, poster: `${BASE}video/la-h5quay.jpg` },
 };
 
 function updateDesignScale(frameEl) {
@@ -23,7 +24,7 @@ async function init() {
   updateDesignScale(frameEl);
   window.addEventListener('resize', () => updateDesignScale(frameEl));
 
-  const replayData = await loadReplayData('/data/replay.json');
+  const replayData = await loadReplayData(`${BASE}data/replay.json`);
 
   // Start near the end of the 2026 test window (or day 111 = Nov 20, 2026, matching the design).
   const initialDay = Math.min(111, replayData.totalDays - 1);
