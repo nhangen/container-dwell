@@ -384,7 +384,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
               : p.isMiss
                 ? 'background: #ff2e4c; box-shadow: 0 0 6px #ff2e4c;'
                 : 'background: #29d9ff;';
-            return `<span title="${p.title}" style="width: 14px; height: 10px; box-sizing: border-box; ${st}"></span>`;
+            return `<span title="${p.title}" style="width: 14px; height: 10px; box-sizing: border-box; pointer-events: auto; ${st}"></span>`;
           })
           .join('');
         const countStr = t.miss ? `${t.miss} UNEXPECTED` : `${t.docked}/${t.n}`;
