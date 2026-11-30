@@ -1,6 +1,7 @@
 import { createHarborScene } from './scene/index.js';
 import { assignBerths, computeBerthStatus } from './scene/dailyState.js';
 import { createOverlay } from './ui/overlay.js';
+import { loadReplayData } from './data.js';
 
 const DESIGN_W = 1440;
 const DESIGN_H = 900;
@@ -22,8 +23,7 @@ async function init() {
   updateDesignScale(frameEl);
   window.addEventListener('resize', () => updateDesignScale(frameEl));
 
-  const res = await fetch('/data/replay.json');
-  const replayData = await res.json();
+  const replayData = await loadReplayData('/data/replay.json');
 
   // Start near the end of the 2026 test window (or day 111 = Nov 20, 2026, matching the design).
   const initialDay = Math.min(111, replayData.totalDays - 1);
@@ -40,6 +40,14 @@ async function init() {
   let dayAccum = 0;
   let currentArrival = assignBerths(state.dayIndex, replayData.days[state.dayIndex].actual);
 
+  videoEl.addEventListener('error', () => {
+    console.error('Fallback video failed to load:', videoEl.currentSrc || videoEl.src);
+  });
+
+  function playVideo() {
+    videoEl.play().catch((err) => console.warn('Fallback video did not start:', err));
+  }
+
   function activateVideoFallback(reason) {
     if (state.useFallbackVideo) return;
     state.useFallbackVideo = true;
@@ -49,7 +57,7 @@ async function init() {
     videoEl.src = media.src;
     videoEl.poster = media.poster;
     videoEl.style.display = 'block';
-    videoEl.play().catch(() => {});
+    playVideo();
     if (sceneApi) {
       sceneApi.dispose();
       sceneApi = null;
@@ -101,7 +109,7 @@ async function init() {
         const media = VIDEO_SOURCES[view] || VIDEO_SOURCES.harbor;
         videoEl.src = media.src;
         videoEl.poster = media.poster;
-        videoEl.play().catch(() => {});
+        playVideo();
       }
       overlay.updatePanels(state);
       refreshTags();
@@ -131,6 +139,7 @@ async function init() {
   refreshTags();
 
   // Initialize WebGL2 3D scene
+  let fallbackReason = 'WebGL2 unavailable';
   try {
     sceneApi = await createHarborScene(canvas, {
       width: DESIGN_W,
@@ -138,12 +147,13 @@ async function init() {
       initialView: state.view,
     });
   } catch (err) {
-    console.error('WebGL2 scene init failed:', err);
+    console.error('3D scene init failed:', err);
+    fallbackReason = `3D scene init failed: ${err.message}`;
     sceneApi = null;
   }
 
   if (!sceneApi) {
-    activateVideoFallback('WebGL2 unavailable');
+    activateVideoFallback(fallbackReason);
   } else {
     const { dockedSet } = getBerthStatus();
     sceneApi.setDay(dockedSet, 0, true);
@@ -192,4 +202,17 @@ async function init() {
   requestAnimationFrame(tick);
 }
 
-init();
+function showFatal(message) {
+  const frameEl = document.getElementById('design-frame');
+  const box = document.createElement('div');
+  box.setAttribute('role', 'alert');
+  box.style.cssText =
+    'position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 40px; text-align: center; color: #f5f8fb; font: 600 22px "Saira Condensed", sans-serif; background: #05070a;';
+  box.textContent = message;
+  frameEl.appendChild(box);
+}
+
+init().catch((err) => {
+  console.error('Berth Watch failed to start:', err);
+  showFatal(`Berth Watch could not start: ${err.message}`);
+});

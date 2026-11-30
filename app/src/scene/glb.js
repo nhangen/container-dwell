@@ -1,12 +1,26 @@
 import * as THREE from 'three';
 
+const GLB_MAGIC = 0x46546c67;
+
+export async function fetchGlbBuffer(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Could not load ${url}: HTTP ${res.status}`);
+  }
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength < 12 || new DataView(buf).getUint32(0, true) !== GLB_MAGIC) {
+    throw new Error(`${url} is not a GLB file`);
+  }
+  return buf;
+}
+
 /**
  * Minimal GLB reader for the exported container shells: one mesh, indexed triangle primitives,
  * POSITION / NORMAL / TEXCOORD_0, and a PBR material with embedded images.
  * Applies the node translation so vertices are recentered.
  */
 export async function loadGLB(url) {
-  const buf = await (await fetch(url)).arrayBuffer();
+  const buf = await fetchGlbBuffer(url);
   const dv = new DataView(buf);
   const jsonLen = dv.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
@@ -99,7 +113,7 @@ export function avgColor(tex) {
  * builds every primitive with its PBR material.
  */
 export async function loadGLBScene(url) {
-  const buf = await (await fetch(url)).arrayBuffer();
+  const buf = await fetchGlbBuffer(url);
   const dv = new DataView(buf);
   const jsonLen = dv.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)));
