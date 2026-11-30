@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createOverlay } from '../src/ui/overlay.js';
+import { createOverlay, nearestDayIndex } from '../src/ui/overlay.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const replayData = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/replay.json'), 'utf8'));
@@ -78,5 +78,155 @@ describe('overlay controls across day ticks', () => {
     const first = root.querySelector('#tags-layer').firstElementChild;
     overlay.updateTags({ ...args });
     expect(root.querySelector('#tags-layer').firstElementChild).toBe(first);
+  });
+});
+
+describe('nearestDayIndex', () => {
+  it('snaps a date the replay skips to the closest replay day', () => {
+    expect(replayData.days[1].targetDate).toBe('2026-06-12');
+    expect(replayData.days[2].targetDate).toBe('2026-06-15');
+    expect(nearestDayIndex(replayData.days, '2026-06-13')).toBe(1);
+    expect(nearestDayIndex(replayData.days, '2026-06-14')).toBe(2);
+  });
+
+  it('clamps dates outside the window to its first and last day', () => {
+    expect(nearestDayIndex(replayData.days, '2025-01-01')).toBe(0);
+    expect(nearestDayIndex(replayData.days, '2027-01-01')).toBe(replayData.days.length - 1);
+  });
+
+  it('breaks a tie between two replay days toward the earlier one', () => {
+    const before = replayData.days.findIndex((d) => d.targetDate === '2026-06-18');
+    expect(replayData.days[before + 1].targetDate).toBe('2026-06-22');
+    expect(nearestDayIndex(replayData.days, '2026-06-20')).toBe(before);
+  });
+
+  it('rejects a cleared date', () => {
+    expect(nearestDayIndex(replayData.days, '')).toBe(-1);
+  });
+});
+
+describe('restart and date picker', () => {
+  it('restarts from the first day', () => {
+    const { root, handlers } = setup();
+    root.querySelector('#restart-btn').click();
+    expect(handlers.onSelectDay).toHaveBeenCalledWith(0);
+    expect(handlers.onSelectSpeed).not.toHaveBeenCalled();
+  });
+
+  it('pauses and jumps to the picked date', () => {
+    const { root, handlers } = setup();
+    const picker = root.querySelector('#date-picker');
+    expect(picker.value).toBe(replayData.days[20].targetDate);
+    expect(picker.min).toBe('2026-06-11');
+    expect(picker.max).toBe('2026-11-25');
+    picker.value = '2026-06-15';
+    picker.dispatchEvent(new Event('change'));
+    expect(handlers.onSelectSpeed).toHaveBeenCalledWith(0);
+    expect(handlers.onSelectDay).toHaveBeenCalledWith(2);
+  });
+
+  it('ignores a cleared picker', () => {
+    const { root, handlers } = setup();
+    const picker = root.querySelector('#date-picker');
+    picker.value = '';
+    picker.dispatchEvent(new Event('change'));
+    expect(handlers.onSelectDay).not.toHaveBeenCalled();
+    expect(handlers.onSelectSpeed).not.toHaveBeenCalled();
+  });
+
+  it('follows the replay date but leaves the picker alone while it has focus', () => {
+    const { root, overlay, state } = setup();
+    const picker = root.querySelector('#date-picker');
+    overlay.updatePanels({ ...state, dayIndex: 21 });
+    expect(picker.value).toBe(replayData.days[21].targetDate);
+    picker.focus();
+    picker.value = '2026-06-12';
+    overlay.updatePanels({ ...state, dayIndex: 22 });
+    expect(picker.value).toBe('2026-06-12');
+  });
+
+  it('keeps keys typed in the picker away from window shortcuts', () => {
+    const { root } = setup();
+    const onWindowKey = vi.fn();
+    window.addEventListener('keydown', onWindowKey);
+    root.querySelector('#date-picker').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    window.removeEventListener('keydown', onWindowKey);
+    expect(onWindowKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('date picker wired to live panel updates', () => {
+  function liveSetup() {
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    const state = { dayIndex: 20, selectedModel: replayData.models[0].id, speed: 3, view: 'harbor' };
+    let overlay;
+    overlay = createOverlay(root, {
+      replayData,
+      onSelectModel: () => {},
+      onSelectView: () => {},
+      onSelectSpeed: (v) => {
+        state.speed = v;
+        overlay.updatePanels(state);
+      },
+      onSelectDay: (i) => {
+        state.dayIndex = i;
+        overlay.updatePanels(state);
+      },
+    });
+    overlay.updatePanels(state);
+    return { root, state };
+  }
+
+  function pick(picker, value) {
+    picker.focus();
+    picker.value = value;
+    picker.dispatchEvent(new Event('change'));
+  }
+
+  it('keeps the typed date while focused, then shows the snapped replay day on blur', () => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, '2026-06-13');
+    expect(state.dayIndex).toBe(1);
+    expect(state.speed).toBe(0);
+    expect(picker.value).toBe('2026-06-13');
+    picker.blur();
+    expect(picker.value).toBe('2026-06-12');
+  });
+
+  it('clamps a full date outside the window to its first day and shows it on blur', () => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, '2025-01-01');
+    expect(state.dayIndex).toBe(0);
+    picker.blur();
+    expect(picker.value).toBe('2026-06-11');
+  });
+
+  it.each(['0002-06-17', '0020-06-17', '0202-06-17'])('waits while the year is half typed (%s)', (partial) => {
+    const { root, state } = liveSetup();
+    const picker = root.querySelector('#date-picker');
+    pick(picker, partial);
+    expect(state.dayIndex).toBe(20);
+    expect(state.speed).toBe(3);
+    expect(picker.value).toBe(partial);
+  });
+});
+
+describe('surge styling', () => {
+  it('marks a surge day in amber, not alarm red', () => {
+    const { root, overlay, state } = setup();
+    const surgeIdx = replayData.days.findIndex((d) => d.actual > Math.max(...Object.values(d.preds)));
+    overlay.updatePanels({ ...state, dayIndex: surgeIdx });
+    const banner = root.querySelector('#surge-banner');
+    expect(banner.style.display).toBe('block');
+    expect(banner.textContent).toContain('SURGE DAY');
+    const styles = [banner, root.querySelector('#surge-vignette'), root.querySelector('#berth-card'), root.querySelector('#berth-actual-num')]
+      .map((e) => e.getAttribute('style'))
+      .join(' ');
+    expect(styles).toMatch(/242,\s*179,\s*91|#f2b35b/i);
+    expect(root.querySelector('#berth-actual-num').style.color).toMatch(/#f2b35b|242,\s*179,\s*91/i);
+    expect(styles).not.toMatch(/ff2e4c|255,\s*46,\s*76|255,\s*20,\s*60/i);
   });
 });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { BASE_FOG_DENSITY } from './environment.js';
 
 export const MIN_CAMERA_Y = 12;
 
@@ -28,19 +29,25 @@ export function clampTarget(target, bounds, margin) {
 }
 
 export function shadowHalfSize(distance) {
-  return THREE.MathUtils.clamp(distance * 0.9, 500, 3400);
+  return THREE.MathUtils.clamp(distance * 0.9, 500, 5000);
+}
+
+const CLEAR_FOG_DISTANCE = 3000;
+
+// Thinning the fog in proportion to distance keeps the harbor as clear from 15 km as from 3 km.
+export function fogDensity(distance) {
+  return BASE_FOG_DENSITY * Math.min(1, CLEAR_FOG_DISTANCE / distance);
 }
 
 export function createCameraRig(env, canvas, { bounds, margin = 1500 }) {
-  const { camera, sun, sunDir } = env;
+  const { scene, camera, sun, sunDir } = env;
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.screenSpacePanning = false;
   controls.zoomToCursor = true;
   controls.minDistance = 80;
-  // Past about 5500 m the FogExp2 density in environment.js hides more than half the harbor.
-  controls.maxDistance = 5500;
+  controls.maxDistance = 15000;
   controls.minPolarAngle = 0.05;
   // The quay close-up sits about 1.526 rad from vertical; a lower limit would lift it off the quay.
   controls.maxPolarAngle = 1.53;
@@ -58,7 +65,9 @@ export function createCameraRig(env, canvas, { bounds, margin = 1500 }) {
   function followSun() {
     sun.target.position.copy(controls.target);
     sun.position.copy(controls.target).addScaledVector(sunDir, 6000);
-    const half = shadowHalfSize(camera.position.distanceTo(controls.target));
+    const distance = camera.position.distanceTo(controls.target);
+    scene.fog.density = fogDensity(distance);
+    const half = shadowHalfSize(distance);
     if (Math.abs(half - lastShadow) > 25) {
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half });
       sun.shadow.camera.updateProjectionMatrix();

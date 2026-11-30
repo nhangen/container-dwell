@@ -26,10 +26,12 @@ const rigs = [];
 function makeRig(opts = {}, bounds = BOUNDS) {
   const camera = new THREE.PerspectiveCamera(38, 1.6, 1, 90000);
   const sun = new THREE.DirectionalLight();
-  const env = { camera, sun, sunDir: new THREE.Vector3(1, 1, 0).normalize() };
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2('#5b4c55', 0.00016);
+  const env = { scene, camera, sun, sunDir: new THREE.Vector3(1, 1, 0).normalize() };
   const rig = createCameraRig(env, document.createElement('canvas'), { bounds, ...opts });
   rigs.push(rig);
-  return { rig, camera, sun };
+  return { rig, camera, sun, scene };
 }
 
 const near = (a, b) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
@@ -98,10 +100,20 @@ describe('camera rig limits', () => {
     expect(camera.position.y).toBeGreaterThanOrEqual(MIN_CAMERA_Y);
   });
 
-  it('stops zooming out at 5500 m', () => {
+  it('stops zooming out at 15000 m', () => {
     const { rig, camera } = makeRig();
-    rig.setPose([100, 8000, 10000], [100, 0, 2000]);
-    expect(camera.position.distanceTo(rig.controls.target)).toBeCloseTo(5500, 3);
+    rig.setPose([100, 20000, 30000], [100, 0, 2000]);
+    expect(camera.position.distanceTo(rig.controls.target)).toBeCloseTo(15000, 3);
+  });
+});
+
+describe('camera rig fog', () => {
+  it('keeps full fog up close and thins it in proportion to distance when zoomed out', () => {
+    const { rig, scene } = makeRig();
+    rig.setPose([200, 2000, 2000], [200, 0, 2000]);
+    expect(scene.fog.density).toBeCloseTo(0.00016, 10);
+    rig.setPose([200, 12000, 2000], [200, 0, 2000]);
+    expect(scene.fog.density).toBeCloseTo(0.00004, 10);
   });
 });
 

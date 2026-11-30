@@ -54,7 +54,7 @@ describe('shadowHalfSize', () => {
   it('tracks camera distance between a close floor and the full-harbor ceiling', () => {
     expect(shadowHalfSize(100)).toBe(500);
     expect(shadowHalfSize(2000)).toBe(1800);
-    expect(shadowHalfSize(20000)).toBe(3400);
+    expect(shadowHalfSize(20000)).toBe(5000);
   });
 });
 
