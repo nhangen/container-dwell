@@ -102,6 +102,21 @@ describe('main render loop fallback', () => {
     }
   }
 
+  it('activates video fallback when setDay throws during a day advance', async () => {
+    let armed = false;
+    sceneApi.setDay.mockImplementation(() => {
+      if (armed) throw new Error('setDay boom');
+    });
+
+    await startLoop();
+    armed = true;
+    runFrames(120);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('setDay boom'));
+  });
+
   it('stops rendering even when dispose throws during fallback', async () => {
     sceneApi.renderFrame.mockImplementation(() => {
       throw new Error('render boom');

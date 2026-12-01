@@ -73,6 +73,11 @@ async function init() {
     refreshTags();
   }
 
+  function failScene(stage, err) {
+    console.error(`3D scene ${stage} failed:`, err);
+    activateVideoFallback(`3D scene ${stage} failed: ${err?.message ?? String(err)}`);
+  }
+
   function getBerthStatus() {
     const day = replayData.days[state.dayIndex];
     const pred = day.preds[state.selectedModel];
@@ -92,7 +97,11 @@ async function init() {
     currentArrival = assignBerths(state.dayIndex, day.actual);
     const { dockedSet } = getBerthStatus();
     if (sceneApi) {
-      sceneApi.setDay(dockedSet, simTime, instant);
+      try {
+        sceneApi.setDay(dockedSet, simTime, instant);
+      } catch (err) {
+        failScene('setDay', err);
+      }
     }
     overlay.updatePanels(state);
     refreshTags();
@@ -196,8 +205,7 @@ async function init() {
         sceneApi.renderFrame(simTime);
         refreshTags();
       } catch (err) {
-        console.error('3D scene render failed:', err);
-        activateVideoFallback(`3D scene render failed: ${err?.message ?? String(err)}`);
+        failScene('render', err);
       }
     }
   }
