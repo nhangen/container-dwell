@@ -166,7 +166,7 @@ async function init() {
     lastTs = now;
 
     if (sceneApi && !document.hidden && rawDt > 0 && slowStart.check(rawDt)) {
-      activateVideoFallback('FPS stayed under 20 fps for 3s during startup');
+      activateVideoFallback('low frame rate during startup');
     }
 
     if (state.speed > 0) {
