@@ -116,8 +116,11 @@ export async function createHarborScene(canvas, { width = 1440, height = 900, in
         });
       },
       dispose() {
-        rig.dispose();
-        renderer.dispose();
+        try {
+          rig.dispose();
+        } finally {
+          renderer.dispose();
+        }
       },
     };
   } catch (err) {
