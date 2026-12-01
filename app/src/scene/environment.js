@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { QUAY } from './harbor.js';
 
 export const BASE_FOG_DENSITY = 0.00016;
 export const HARBOR_OFFSET = [-2300, 2100, 700];
-export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, 0, 760] };
+export const QUAY_POSE = { pos: [-150, 40, 1600], lookAt: [150, QUAY, 760] };
 
 export function viewPose(view, dockCenterPt) {
   if (view === 'quay') return QUAY_POSE;
