@@ -151,6 +151,18 @@ describe('main render loop fallback', () => {
     expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('project boom'));
   });
 
+  it('activates video fallback when renderFrame throws a non-Error value', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw null;
+    });
+
+    await startLoop();
+    runFrames(2);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', '3D scene render failed: null');
+  });
+
   it('does not tear down the 3D scene for an overlay error', async () => {
     let armed = false;
     vi.doMock('../src/ui/overlay.js', async (importOriginal) => {

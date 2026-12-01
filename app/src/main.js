@@ -11,6 +11,10 @@ const VIDEO_SOURCES = {
   quay: { src: `${BASE}video/la-quay.mp4`, poster: `${BASE}video/la-h5quay.jpg` },
 };
 
+function describeError(err) {
+  return (err instanceof Error && err.message) || String(err);
+}
+
 function updateDesignScale(frameEl) {
   const scale = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
   frameEl.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -75,7 +79,7 @@ async function init() {
 
   function failScene(stage, err) {
     console.error(`3D scene ${stage} failed:`, err);
-    activateVideoFallback(`3D scene ${stage} failed: ${err?.message ?? String(err)}`);
+    activateVideoFallback(`3D scene ${stage} failed: ${describeError(err)}`);
   }
 
   function getBerthStatus() {
@@ -163,7 +167,7 @@ async function init() {
     });
   } catch (err) {
     console.error('3D scene init failed:', err);
-    fallbackReason = `3D scene init failed: ${err.message}`;
+    fallbackReason = `3D scene init failed: ${describeError(err)}`;
     sceneApi = null;
   }
 
@@ -232,5 +236,5 @@ function showFatal(message) {
 
 init().catch((err) => {
   console.error('Berth Watch failed to start:', err);
-  showFatal(`Berth Watch could not start: ${err.message}`);
+  showFatal(`Berth Watch could not start: ${describeError(err)}`);
 });
