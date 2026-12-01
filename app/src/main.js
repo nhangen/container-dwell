@@ -12,6 +12,10 @@ const VIDEO_SOURCES = {
   quay: { src: `${BASE}video/la-quay.mp4`, poster: `${BASE}video/la-h5quay.jpg` },
 };
 
+function describeError(err) {
+  return (err instanceof Error && err.message) || String(err);
+}
+
 function updateDesignScale(frameEl) {
   const scale = Math.min(window.innerWidth / DESIGN_W, window.innerHeight / DESIGN_H);
   frameEl.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -55,6 +59,15 @@ async function init() {
   function activateVideoFallback(reason) {
     if (state.useFallbackVideo) return;
     state.useFallbackVideo = true;
+    const api = sceneApi;
+    sceneApi = null;
+    if (api) {
+      try {
+        api.dispose();
+      } catch (err) {
+        console.error('3D scene dispose failed:', err);
+      }
+    }
     console.warn('Switching to video fallback:', reason);
     canvas.style.display = 'none';
     const media = VIDEO_SOURCES[state.view] || VIDEO_SOURCES.harbor;
@@ -62,11 +75,12 @@ async function init() {
     videoEl.poster = media.poster;
     videoEl.style.display = 'block';
     playVideo();
-    if (sceneApi) {
-      sceneApi.dispose();
-      sceneApi = null;
-    }
     refreshTags();
+  }
+
+  function failScene(stage, err) {
+    console.error(`3D scene ${stage} failed:`, err);
+    activateVideoFallback(`3D scene ${stage} failed: ${describeError(err)}`);
   }
 
   function getBerthStatus() {
@@ -77,7 +91,14 @@ async function init() {
 
   function refreshTags() {
     const { rank, expected } = getBerthStatus();
-    const berthPositions = sceneApi ? sceneApi.projectBerths() : null;
+    let berthPositions = null;
+    if (sceneApi) {
+      try {
+        berthPositions = sceneApi.projectBerths();
+      } catch (err) {
+        failScene('projection', err);
+      }
+    }
     overlay.updateTags({ view: state.view, berthPositions, rank, expected });
   }
 
@@ -88,7 +109,11 @@ async function init() {
     currentArrival = assignBerths(state.dayIndex, day.actual);
     const { dockedSet } = getBerthStatus();
     if (sceneApi) {
-      sceneApi.setDay(dockedSet, simTime, instant);
+      try {
+        sceneApi.setDay(dockedSet, simTime, instant);
+      } catch (err) {
+        failScene('setDay', err);
+      }
     }
     overlay.updatePanels(state);
     refreshTags();
@@ -97,7 +122,11 @@ async function init() {
   function selectView(view) {
     state.view = view;
     if (sceneApi) {
-      sceneApi.setView(view);
+      try {
+        sceneApi.setView(view);
+      } catch (err) {
+        failScene('setView', err);
+      }
     } else if (state.useFallbackVideo) {
       const media = VIDEO_SOURCES[view] || VIDEO_SOURCES.harbor;
       videoEl.src = media.src;
@@ -143,7 +172,7 @@ async function init() {
     });
   } catch (err) {
     console.error('3D scene init failed:', err);
-    fallbackReason = `3D scene init failed: ${err.message}`;
+    fallbackReason = `3D scene init failed: ${describeError(err)}`;
     sceneApi = null;
   }
 
@@ -151,7 +180,11 @@ async function init() {
     activateVideoFallback(fallbackReason);
   } else {
     const { dockedSet } = getBerthStatus();
-    sceneApi.setDay(dockedSet, 0, true);
+    try {
+      sceneApi.setDay(dockedSet, 0, true);
+    } catch (err) {
+      failScene('setDay', err);
+    }
     refreshTags();
   }
 
@@ -182,7 +215,11 @@ async function init() {
     }
 
     if (sceneApi) {
-      sceneApi.renderFrame(simTime);
+      try {
+        sceneApi.renderFrame(simTime);
+      } catch (err) {
+        failScene('render', err);
+      }
       refreshTags();
     }
   }
@@ -202,5 +239,5 @@ function showFatal(message) {
 
 init().catch((err) => {
   console.error('Berth Watch failed to start:', err);
-  showFatal(`Berth Watch could not start: ${err.message}`);
+  showFatal(`Berth Watch could not start: ${describeError(err)}`);
 });

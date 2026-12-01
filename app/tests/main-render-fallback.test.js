@@ -1,0 +1,253 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const replayData = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/replay.json'), 'utf8'));
+
+describe('main render loop fallback', () => {
+  let sceneApi;
+  let rafQueue;
+  let warnSpy;
+  let errorSpy;
+  let windowListeners;
+
+  beforeEach(() => {
+    vi.resetModules();
+    rafQueue = [];
+    windowListeners = [];
+    const addListener = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      windowListeners.push([type, listener, options]);
+      addListener(type, listener, options);
+    });
+
+    document.body.innerHTML = `
+      <div id="design-frame">
+        <canvas id="harbor-canvas" width="1440" height="900"></canvas>
+        <video id="fallback-video"></video>
+      </div>
+    `;
+
+    const videoEl = document.getElementById('fallback-video');
+    videoEl.play = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal('requestAnimationFrame', (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    sceneApi = {
+      setDay: vi.fn(),
+      setView: vi.fn(),
+      renderFrame: vi.fn(),
+      projectBerths: vi.fn(() => null),
+      dispose: vi.fn(),
+    };
+
+    vi.doMock('../src/data.js', () => ({
+      loadReplayData: vi.fn().mockResolvedValue(replayData),
+    }));
+
+    vi.doMock('../src/scene/index.js', () => ({
+      createHarborScene: vi.fn().mockResolvedValue(sceneApi),
+    }));
+  });
+
+  afterEach(() => {
+    for (const [type, listener, options] of windowListeners) window.removeEventListener(type, listener, options);
+    vi.doUnmock('../src/ui/overlay.js');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('activates video fallback on the first renderFrame throw and stops rendering', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('rig update boom');
+    });
+
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+
+    const tick = rafQueue.shift();
+    expect(() => tick(performance.now() + 16)).not.toThrow();
+
+    const canvas = document.getElementById('harbor-canvas');
+    const videoEl = document.getElementById('fallback-video');
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(canvas.style.display).toBe('none');
+    expect(videoEl.style.display).toBe('block');
+    expect(videoEl.src).toContain('video/la-harbor.mp4');
+    expect(videoEl.play).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('3D scene render failed:', expect.any(Error));
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Switching to video fallback:',
+      expect.stringContaining('rig update boom'),
+    );
+
+    // Subsequent frames must not re-enter renderFrame or dispose.
+    const nextTick = rafQueue.shift();
+    expect(() => nextTick(performance.now() + 32)).not.toThrow();
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  async function startLoop() {
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+  }
+
+  function runFrames(count, startMs = performance.now()) {
+    for (let i = 1; i <= count; i += 1) {
+      const tick = rafQueue.shift();
+      expect(() => tick(startMs + i * 16)).not.toThrow();
+    }
+  }
+
+  it('activates video fallback when setDay throws during a day advance', async () => {
+    let armed = false;
+    sceneApi.setDay.mockImplementation(() => {
+      if (armed) throw new Error('setDay boom');
+    });
+
+    await startLoop();
+    armed = true;
+    runFrames(120);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('setDay boom'));
+  });
+
+  it('stops rendering even when dispose throws during fallback', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('render boom');
+    });
+    sceneApi.dispose.mockImplementation(() => {
+      throw new Error('dispose boom');
+    });
+
+    await startLoop();
+    runFrames(5);
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('3D scene dispose failed:', expect.any(Error));
+  });
+
+  it('activates video fallback when projectBerths throws after a successful render', async () => {
+    let armed = false;
+    sceneApi.renderFrame.mockImplementation(() => {
+      armed = true;
+    });
+    sceneApi.projectBerths.mockImplementation(() => {
+      if (armed) throw new Error('project boom');
+      return null;
+    });
+
+    await startLoop();
+    runFrames(3);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('project boom'));
+  });
+
+  it('activates video fallback when renderFrame throws a non-Error value', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw null;
+    });
+
+    await startLoop();
+    runFrames(2);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', '3D scene render failed: null');
+  });
+
+  it('activates video fallback when the initial setDay throws during init', async () => {
+    sceneApi.setDay.mockImplementation(() => {
+      throw new Error('init setDay boom');
+    });
+
+    await startLoop();
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(document.querySelector('[role=alert]')).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('init setDay boom'));
+  });
+
+  it('activates video fallback on the selected view when setView throws', async () => {
+    sceneApi.setView.mockImplementation(() => {
+      throw new Error('setView boom');
+    });
+
+    await startLoop();
+    expect(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }))).not.toThrow();
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').src).toContain('video/la-quay.mp4');
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('setView boom'));
+  });
+
+  it('stops rendering even when starting the fallback video throws', async () => {
+    document.getElementById('fallback-video').play = vi.fn(() => {
+      throw new Error('play boom');
+    });
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('render boom');
+    });
+
+    await startLoop();
+    for (let i = 1; i <= 3; i += 1) {
+      const tick = rafQueue.shift();
+      try {
+        tick(performance.now() + i * 16);
+      } catch {
+        // The play failure itself may escape; what matters is that rendering stops.
+      }
+    }
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not tear down the 3D scene for an overlay error', async () => {
+    let armed = false;
+    vi.doMock('../src/ui/overlay.js', async (importOriginal) => {
+      const mod = await importOriginal();
+      return {
+        ...mod,
+        createOverlay: (...args) => {
+          const overlay = mod.createOverlay(...args);
+          const realUpdateTags = overlay.updateTags;
+          overlay.updateTags = (opts) => {
+            if (armed) throw new Error('overlay boom');
+            return realUpdateTags(opts);
+          };
+          return overlay;
+        },
+      };
+    });
+
+    await startLoop();
+    armed = true;
+    const tick = rafQueue.shift();
+    try {
+      tick(performance.now() + 16);
+    } catch {
+      // Overlay errors are not routed to the scene fallback; whether they escape tick is not the contract.
+    }
+
+    expect(sceneApi.dispose).not.toHaveBeenCalled();
+    expect(document.getElementById('fallback-video').style.display).not.toBe('block');
+  });
+});
