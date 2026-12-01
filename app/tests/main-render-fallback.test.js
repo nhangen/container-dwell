@@ -132,4 +132,49 @@ describe('main render loop fallback', () => {
     expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith('3D scene dispose failed:', expect.any(Error));
   });
+
+  it('activates video fallback when projectBerths throws after a successful render', async () => {
+    let armed = false;
+    sceneApi.renderFrame.mockImplementation(() => {
+      armed = true;
+    });
+    sceneApi.projectBerths.mockImplementation(() => {
+      if (armed) throw new Error('project boom');
+      return null;
+    });
+
+    await startLoop();
+    runFrames(3);
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('project boom'));
+  });
+
+  it('does not tear down the 3D scene for an overlay error', async () => {
+    let armed = false;
+    vi.doMock('../src/ui/overlay.js', async (importOriginal) => {
+      const mod = await importOriginal();
+      return {
+        ...mod,
+        createOverlay: (...args) => {
+          const overlay = mod.createOverlay(...args);
+          const realUpdateTags = overlay.updateTags;
+          overlay.updateTags = (opts) => {
+            if (armed) throw new Error('overlay boom');
+            return realUpdateTags(opts);
+          };
+          return overlay;
+        },
+      };
+    });
+
+    await startLoop();
+    armed = true;
+    const tick = rafQueue.shift();
+    expect(() => tick(performance.now() + 16)).toThrow('overlay boom');
+
+    expect(sceneApi.dispose).not.toHaveBeenCalled();
+    expect(document.getElementById('fallback-video').style.display).not.toBe('block');
+  });
 });

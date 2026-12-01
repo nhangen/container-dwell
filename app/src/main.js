@@ -86,7 +86,14 @@ async function init() {
 
   function refreshTags() {
     const { rank, expected } = getBerthStatus();
-    const berthPositions = sceneApi ? sceneApi.projectBerths() : null;
+    let berthPositions = null;
+    if (sceneApi) {
+      try {
+        berthPositions = sceneApi.projectBerths();
+      } catch (err) {
+        failScene('projection', err);
+      }
+    }
     overlay.updateTags({ view: state.view, berthPositions, rank, expected });
   }
 
@@ -203,10 +210,10 @@ async function init() {
     if (sceneApi) {
       try {
         sceneApi.renderFrame(simTime);
-        refreshTags();
       } catch (err) {
         failScene('render', err);
       }
+      refreshTags();
     }
   }
 
