@@ -157,13 +157,15 @@ async function init() {
 
   let lastTs = performance.now();
   const slowStart = createFpsWatchdog();
+  canvas.addEventListener('pointerdown', slowStart.disarm);
+  canvas.addEventListener('wheel', slowStart.disarm, { passive: true });
 
   function tick(now) {
     requestAnimationFrame(tick);
     const rawDt = Math.min(0.1, (now - lastTs) / 1000);
     lastTs = now;
 
-    if (sceneApi && !document.hidden && rawDt > 0 && slowStart(rawDt)) {
+    if (sceneApi && !document.hidden && rawDt > 0 && slowStart.check(rawDt)) {
       activateVideoFallback('FPS stayed under 20 fps for 3s during startup');
     }
 

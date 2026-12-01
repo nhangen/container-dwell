@@ -4,7 +4,7 @@ import { createFpsWatchdog } from '../src/fpsWatchdog.js';
 function feed(watchdog, seconds, fps) {
   const dt = 1 / fps;
   let tripped = false;
-  for (let t = 0; t < seconds; t += dt) tripped = watchdog(dt) || tripped;
+  for (let i = 0; i < Math.round(seconds * fps); i++) tripped = watchdog.check(dt) || tripped;
   return tripped;
 }
 
@@ -24,5 +24,12 @@ describe('fps watchdog', () => {
     const watchdog = createFpsWatchdog();
     expect(feed(watchdog, 10, 60)).toBe(false);
     expect(feed(watchdog, 8, 12)).toBe(false);
+  });
+
+  it('stops checking once the viewer moves the camera, even inside the startup window', () => {
+    const watchdog = createFpsWatchdog();
+    expect(feed(watchdog, 1, 60)).toBe(false);
+    watchdog.disarm();
+    expect(feed(watchdog, 5, 12)).toBe(false);
   });
 });
