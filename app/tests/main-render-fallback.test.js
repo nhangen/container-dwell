@@ -198,6 +198,28 @@ describe('main render loop fallback', () => {
     expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('setView boom'));
   });
 
+  it('stops rendering even when starting the fallback video throws', async () => {
+    document.getElementById('fallback-video').play = vi.fn(() => {
+      throw new Error('play boom');
+    });
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('render boom');
+    });
+
+    await startLoop();
+    for (let i = 1; i <= 3; i += 1) {
+      const tick = rafQueue.shift();
+      try {
+        tick(performance.now() + i * 16);
+      } catch {
+        // The play failure itself may escape; what matters is that rendering stops.
+      }
+    }
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+  });
+
   it('does not tear down the 3D scene for an overlay error', async () => {
     let armed = false;
     vi.doMock('../src/ui/overlay.js', async (importOriginal) => {

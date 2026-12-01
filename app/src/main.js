@@ -58,13 +58,6 @@ async function init() {
   function activateVideoFallback(reason) {
     if (state.useFallbackVideo) return;
     state.useFallbackVideo = true;
-    console.warn('Switching to video fallback:', reason);
-    canvas.style.display = 'none';
-    const media = VIDEO_SOURCES[state.view] || VIDEO_SOURCES.harbor;
-    videoEl.src = media.src;
-    videoEl.poster = media.poster;
-    videoEl.style.display = 'block';
-    playVideo();
     const api = sceneApi;
     sceneApi = null;
     if (api) {
@@ -74,6 +67,13 @@ async function init() {
         console.error('3D scene dispose failed:', err);
       }
     }
+    console.warn('Switching to video fallback:', reason);
+    canvas.style.display = 'none';
+    const media = VIDEO_SOURCES[state.view] || VIDEO_SOURCES.harbor;
+    videoEl.src = media.src;
+    videoEl.poster = media.poster;
+    videoEl.style.display = 'block';
+    playVideo();
     refreshTags();
   }
 
