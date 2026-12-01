@@ -152,6 +152,9 @@ async function init() {
     onSelectDay(dayIndex) {
       applyDay(dayIndex, true);
     },
+    onRetryScene() {
+      startScene();
+    },
   });
 
   window.addEventListener('keydown', (e) => {
@@ -163,29 +166,41 @@ async function init() {
   overlay.updatePanels(state);
   refreshTags();
 
-  let fallbackReason = 'WebGL2 unavailable';
-  try {
-    sceneApi = await createHarborScene(canvas, {
-      width: DESIGN_W,
-      height: DESIGN_H,
-      initialView: state.view,
-    });
-  } catch (err) {
-    console.error('3D scene init failed:', err);
-    fallbackReason = `3D scene init failed: ${describeError(err)}`;
-    sceneApi = null;
-  }
-
-  if (!sceneApi) {
-    activateVideoFallback(fallbackReason);
-  } else {
+  async function startScene() {
+    let api = null;
+    try {
+      api = await createHarborScene(canvas, {
+        width: DESIGN_W,
+        height: DESIGN_H,
+        initialView: state.view,
+      });
+    } catch (err) {
+      console.error('3D scene init failed:', err);
+      api = null;
+      if (!state.useFallbackVideo) {
+        activateVideoFallback(`3D scene init failed: ${describeError(err)}`);
+      }
+    }
+    if (!api) return false;
+    sceneApi = api;
+    canvas.style.display = '';
+    videoEl.style.display = 'none';
+    videoEl.removeAttribute('src');
+    videoEl.load();
+    state.useFallbackVideo = false;
     const { dockedSet } = getBerthStatus();
     try {
-      sceneApi.setDay(dockedSet, 0, true);
+      sceneApi.setDay(dockedSet, simTime, true);
     } catch (err) {
       failScene('setDay', err);
     }
+    overlay.updatePanels(state);
     refreshTags();
+    return true;
+  }
+
+  if (!(await startScene())) {
+    activateVideoFallback('WebGL2 unavailable');
   }
 
   let lastTs = performance.now();
@@ -195,10 +210,11 @@ async function init() {
 
   function tick(now) {
     requestAnimationFrame(tick);
-    const rawDt = Math.min(0.1, (now - lastTs) / 1000);
+    const realDt = (now - lastTs) / 1000;
+    const rawDt = Math.min(0.1, realDt);
     lastTs = now;
 
-    if (sceneApi && !document.hidden && rawDt > 0 && slowStart.check(rawDt)) {
+    if (sceneApi && !document.hidden && realDt > 0 && slowStart.check(realDt)) {
       activateVideoFallback('low frame rate during startup');
     }
 
