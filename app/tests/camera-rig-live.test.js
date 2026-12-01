@@ -30,9 +30,10 @@ function makeRig(opts = {}, bounds = BOUNDS) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2('#5b4c55', 0.00016);
   const env = { scene, camera, sun, sunDir: new THREE.Vector3(1, 1, 0).normalize() };
-  const rig = createCameraRig(env, document.createElement('canvas'), { bounds, ...opts });
+  const canvas = document.createElement('canvas');
+  const rig = createCameraRig(env, canvas, { bounds, ...opts });
   rigs.push(rig);
-  return { rig, camera, sun, scene };
+  return { rig, camera, sun, scene, canvas };
 }
 
 const near = (a, b) => a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 6));
@@ -43,6 +44,36 @@ describe('camera rig resolved poses', () => {
   it('lands the quay view on the pose it declares', () => {
     const { rig, camera } = makeRig();
     rig.setPose(QUAY_POSE.pos, QUAY_POSE.lookAt);
+    near(camera.position.toArray(), QUAY_POSE.pos);
+    near(rig.controls.target.toArray(), QUAY_POSE.lookAt);
+  });
+
+  it('restores the quay preset after scrolling in and orbiting close to the yard', () => {
+    const { rig, camera, canvas } = makeRig();
+    canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 500);
+    Object.defineProperty(canvas, 'clientHeight', { value: 500 });
+    rig.setPose(QUAY_POSE.pos, QUAY_POSE.lookAt);
+
+    for (let i = 0; i < 60; i++) {
+      const wheel = new MouseEvent('wheel', { clientX: 400, clientY: 250, cancelable: true });
+      Object.defineProperty(wheel, 'deltaY', { value: -100 });
+      canvas.dispatchEvent(wheel);
+      rig.update();
+    }
+    expect(camera.position.distanceTo(rig.controls.target)).toBeLessThan(85);
+    expect(rig.controls.target.y).toBe(QUAY);
+    const startX = camera.position.x;
+    const drag = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { ...drag, clientX: 400, clientY: 250 }));
+    canvas.dispatchEvent(new PointerEvent('pointermove', { ...drag, clientX: 500, clientY: 200 }));
+    canvas.dispatchEvent(new PointerEvent('pointerup', drag));
+    rig.update();
+    expect(camera.position.x).not.toBeCloseTo(startX);
+    expect(camera.position.y).toBeGreaterThan(QUAY + 5 * PM.C.H);
+
+    for (let i = 0; i < 250; i++) rig.update();
+    rig.setPose(QUAY_POSE.pos, QUAY_POSE.lookAt);
+    for (let i = 0; i < 20; i++) rig.update();
     near(camera.position.toArray(), QUAY_POSE.pos);
     near(rig.controls.target.toArray(), QUAY_POSE.lookAt);
   });
@@ -95,7 +126,7 @@ describe('camera rig limits', () => {
     expect(rig.controls.target.x).toBeCloseTo(1900, 6);
   });
 
-  it('keeps the camera above the container stacks when zoomed in at 80 m', () => {
+  it('keeps the camera above the container stacks near the minimum zoom distance', () => {
     const { rig, camera } = makeRig();
     const maxStackTop = QUAY + 5 * PM.C.H;
     rig.setPose([100, 1, 2080], [100, QUAY, 2000]);

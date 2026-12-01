@@ -98,6 +98,7 @@ export function createCameraRig(env, canvas, { bounds, margin = 1500 }) {
     setPose(pos, lookAt) {
       camera.position.set(...pos);
       controls.target.set(...lookAt);
+      controls.maxPolarAngle = maxPolarAngleForDistance(camera.position.distanceTo(controls.target));
       controls.update();
       constrain();
       camera.updateMatrixWorld();
