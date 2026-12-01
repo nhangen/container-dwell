@@ -13,6 +13,7 @@ describe('main render loop fallback', () => {
   let warnSpy;
   let errorSpy;
   let windowListeners;
+  let visibilityListeners;
 
   beforeEach(() => {
     vi.resetModules();
@@ -22,6 +23,13 @@ describe('main render loop fallback', () => {
     vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
       windowListeners.push([type, listener, options]);
       addListener(type, listener, options);
+    });
+
+    visibilityListeners = [];
+    const addDocumentListener = document.addEventListener.bind(document);
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+      if (type === 'visibilitychange') visibilityListeners.push([type, listener, options]);
+      addDocumentListener(type, listener, options);
     });
 
     document.body.innerHTML = `
@@ -61,6 +69,7 @@ describe('main render loop fallback', () => {
 
   afterEach(() => {
     for (const [type, listener, options] of windowListeners) window.removeEventListener(type, listener, options);
+    for (const [type, listener, options] of visibilityListeners) document.removeEventListener(type, listener, options);
     vi.doUnmock('../src/ui/overlay.js');
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -317,6 +326,57 @@ describe('main render loop fallback', () => {
     expect(video.style.display).toBe('none');
 
     for (let i = 0; i < 40; i++) frame();
+    expect(video.style.display).toBe('block');
+  });
+
+  it('falls back on sustained slow frames even when a foreground frame takes over one second', async () => {
+    await startLoop();
+    let timestamp = performance.now();
+    for (let i = 0; i < 4; i++) rafQueue.shift()(timestamp += 1100);
+
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+  });
+
+  it('does not confuse a single long gap after slow frames with sustained slowness', async () => {
+    await startLoop();
+    let timestamp = performance.now();
+    const frame = (milliseconds) => rafQueue.shift()(timestamp += milliseconds);
+    for (let i = 0; i < 25; i++) frame(84);
+    frame(30_000);
+
+    const video = document.getElementById('fallback-video');
+    expect(video.style.display).not.toBe('block');
+    for (let i = 0; i < 12; i++) frame(84);
+    expect(video.style.display).not.toBe('block');
+    for (let i = 0; i < 30; i++) frame(84);
+    expect(video.style.display).toBe('block');
+  });
+
+  it('counts sustained slowness across a mix of shorter and longer frames', async () => {
+    await startLoop();
+    let timestamp = performance.now();
+    for (const gap of [1100, 800, 1100, 800, 1100]) rafQueue.shift()(timestamp += gap);
+
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+  });
+
+  it('does not count time between hidden and visible frames as continuous startup slowness', async () => {
+    await startLoop();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    let timestamp = performance.now();
+    const frame = (milliseconds) => rafQueue.shift()(timestamp += milliseconds);
+    for (let i = 0; i < 30; i++) frame(84);
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    frame(800);
+
+    const video = document.getElementById('fallback-video');
+    expect(video.style.display).not.toBe('block');
+    for (let i = 0; i < 12; i++) frame(84);
+    expect(video.style.display).not.toBe('block');
+    for (let i = 0; i < 30; i++) frame(84);
     expect(video.style.display).toBe('block');
   });
 });

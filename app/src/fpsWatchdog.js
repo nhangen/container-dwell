@@ -1,33 +1,44 @@
 // Only a slow start means the device can't run the scene. A later dip comes from the viewer
 // moving the camera, and swapping in the video then would yank the camera away from them.
-// A multi-second frame gap means the tab was suspended or backgrounded, not slow: counting
-// it would flip a perfectly capable device into the video fallback.
-export function createFpsWatchdog({ minFps = 20, sustainSec = 3, startupSec = 8, suspendSec = 1 } = {}) {
+const MAX_SAMPLE_SEC = 1;
+
+export function createFpsWatchdog({ minFps = 20, sustainSec = 3, startupSec = 8 } = {}) {
   let elapsed = 0;
   let slowSec = 0;
   let armed = true;
+  let sawLongFrame = false;
+
+  function interrupt() {
+    slowSec = 0;
+    sawLongFrame = false;
+  }
+
   return {
     check(dt) {
       if (!armed || elapsed >= startupSec) return false;
-      if (dt > suspendSec) {
+      // A lone long gap may be system sleep rather than a slow rendered frame.
+      if (dt > MAX_SAMPLE_SEC && !sawLongFrame) {
+        sawLongFrame = true;
         slowSec = 0;
         return false;
       }
-      elapsed += dt;
+      const sampleSec = Math.min(dt, MAX_SAMPLE_SEC);
+      elapsed += sampleSec;
       if (1 / dt < minFps) {
-        slowSec += dt;
+        slowSec += sampleSec;
         return slowSec >= sustainSec;
       }
-      slowSec = 0;
+      interrupt();
       return false;
     },
+    interrupt,
     disarm() {
       armed = false;
     },
     reset() {
       armed = true;
       elapsed = 0;
-      slowSec = 0;
+      interrupt();
     },
   };
 }

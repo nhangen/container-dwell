@@ -219,6 +219,11 @@ async function init() {
   }
 
   let lastTs = performance.now();
+  let visibilityChanged = false;
+  document.addEventListener('visibilitychange', () => {
+    visibilityChanged = true;
+    slowStart.interrupt();
+  });
 
   function tick(now) {
     requestAnimationFrame(tick);
@@ -226,7 +231,9 @@ async function init() {
     const rawDt = Math.min(0.1, realDt);
     lastTs = now;
 
-    if (sceneApi && !document.hidden && realDt > 0 && slowStart.check(realDt)) {
+    if (visibilityChanged) {
+      visibilityChanged = false;
+    } else if (sceneApi && !document.hidden && realDt > 0 && slowStart.check(realDt)) {
       activateVideoFallback('low frame rate during startup');
     }
 

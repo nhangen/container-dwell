@@ -45,11 +45,10 @@ describe('fps watchdog', () => {
     expect(feed(watchdog, 5, 12)).toBe(false);
   });
 
-  it('resets the slow streak after a suspended frame gap instead of counting it', () => {
+  it('breaks a slow streak when startup is interrupted', () => {
     const watchdog = createFpsWatchdog();
     expect(feed(watchdog, 2.5, 12)).toBe(false);
-    expect(watchdog.check(5)).toBe(false);
-    // without the reset this 0.6 s would complete the carried-over 3 s streak
+    watchdog.interrupt();
     expect(feed(watchdog, 0.6, 12)).toBe(false);
     expect(feed(watchdog, 2.6, 12)).toBe(true);
   });
