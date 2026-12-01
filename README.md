@@ -65,7 +65,7 @@ The harbor view opens centered on the main container quay. Drag to orbit, right-
 - **Recorded:** ship counts, departures, offshore counts, average days at berth, 20-day rolling averages, forecasts, and SARIMAX 95% prediction intervals from the 2026 walk-forward test (`artifacts/walkforward_predictions.csv`, `artifacts/metrics.csv`, `data/pola_daily_vessels.csv`, and `data/modeling_dataset.csv`).
 - **Illustration:** the 3D harbor layout is simplified from the public port map; ship, crane, RTG, and truck motion is a looping time-lapse; which terminal each ship uses and which ships count as unexpected are assigned deterministically per day.
 - **3D model credits:** Containers: ["Container Pack" by drcrazzie](https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), resized. Ships and cranes: "SCS Aberfan" by martyn169, "SY Carola" by ScottishMaritimeMuseum, "Hero prop - Harbour Crane" by assetfactory, and a ship deck crane, from Sketchfab, sliced into parts.
-- **Analytics:** `app/index.html` loads Google Analytics 4 (`googletagmanager.com/gtag/js`) for property `Berth Watch (container-dwell.pages.dev)` (`G-L0FLF1BM8N`) and tracks link/button clicks via `site_click`.
+- **Analytics:** `app/index.html` loads Google Analytics 4 (`googletagmanager.com/gtag/js`) for property `Berth Watch (container-dwell.pages.dev)` (`G-L0FLF1BM8N`) and tracks link/button clicks via `site_click`. The tag loads only on the canonical demo, so local and preview builds do not send events to this property.
 
 ## Why berth count
 
