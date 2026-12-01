@@ -185,6 +185,19 @@ describe('main render loop fallback', () => {
     expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('init setDay boom'));
   });
 
+  it('activates video fallback on the selected view when setView throws', async () => {
+    sceneApi.setView.mockImplementation(() => {
+      throw new Error('setView boom');
+    });
+
+    await startLoop();
+    expect(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }))).not.toThrow();
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').src).toContain('video/la-quay.mp4');
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('setView boom'));
+  });
+
   it('does not tear down the 3D scene for an overlay error', async () => {
     let armed = false;
     vi.doMock('../src/ui/overlay.js', async (importOriginal) => {

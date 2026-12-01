@@ -121,7 +121,11 @@ async function init() {
   function selectView(view) {
     state.view = view;
     if (sceneApi) {
-      sceneApi.setView(view);
+      try {
+        sceneApi.setView(view);
+      } catch (err) {
+        failScene('setView', err);
+      }
     } else if (state.useFallbackVideo) {
       const media = VIDEO_SOURCES[view] || VIDEO_SOURCES.harbor;
       videoEl.src = media.src;
