@@ -61,9 +61,14 @@ async function init() {
     videoEl.poster = media.poster;
     videoEl.style.display = 'block';
     playVideo();
-    if (sceneApi) {
-      sceneApi.dispose();
-      sceneApi = null;
+    const api = sceneApi;
+    sceneApi = null;
+    if (api) {
+      try {
+        api.dispose();
+      } catch (err) {
+        console.error('3D scene dispose failed:', err);
+      }
     }
     refreshTags();
   }

@@ -89,4 +89,32 @@ describe('main render loop fallback', () => {
     expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
     expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
   });
+
+  async function startLoop() {
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+  }
+
+  function runFrames(count, startMs = performance.now()) {
+    for (let i = 1; i <= count; i += 1) {
+      const tick = rafQueue.shift();
+      expect(() => tick(startMs + i * 16)).not.toThrow();
+    }
+  }
+
+  it('stops rendering even when dispose throws during fallback', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('render boom');
+    });
+    sceneApi.dispose.mockImplementation(() => {
+      throw new Error('dispose boom');
+    });
+
+    await startLoop();
+    runFrames(5);
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('3D scene dispose failed:', expect.any(Error));
+  });
 });
