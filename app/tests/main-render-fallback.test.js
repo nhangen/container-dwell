@@ -250,4 +250,73 @@ describe('main render loop fallback', () => {
     expect(sceneApi.dispose).not.toHaveBeenCalled();
     expect(document.getElementById('fallback-video').style.display).not.toBe('block');
   });
+
+  it('shows the repository link in the demo credits', async () => {
+    await startLoop();
+    const link = document.querySelector('a[href="https://github.com/nhangen/container-dwell"]');
+    expect(link?.textContent).toBe('github.com/nhangen/container-dwell');
+  });
+
+  it('shows Return to 3D immediately when rendering fails during paused playback', async () => {
+    await startLoop();
+    document.querySelector('[data-speed="0"]').click();
+    sceneApi.renderFrame.mockImplementationOnce(() => { throw new Error('render boom'); });
+    runFrames(1);
+
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(document.getElementById('retry-3d-btn').style.display).not.toBe('none');
+  });
+
+  it('starts only one scene retry and applies the latest view when it finishes', async () => {
+    sceneApi.renderFrame.mockImplementationOnce(() => { throw new Error('render boom'); });
+    await startLoop();
+    runFrames(24);
+    const { createHarborScene } = await import('../src/scene/index.js');
+    let resolveRetry;
+    createHarborScene.mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve; }));
+    const button = document.getElementById('retry-3d-btn');
+    button.click();
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(createHarborScene).toHaveBeenCalledTimes(2);
+    expect(button.disabled).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '2' }));
+    resolveRetry(sceneApi);
+    await vi.waitFor(() => expect(button.style.display).toBe('none'));
+    expect(sceneApi.setView).toHaveBeenLastCalledWith('quay');
+  });
+
+  it('keeps video playing and lets the visitor retry when scene loading fails', async () => {
+    sceneApi.renderFrame.mockImplementationOnce(() => { throw new Error('render boom'); });
+    await startLoop();
+    runFrames(24);
+    const { createHarborScene } = await import('../src/scene/index.js');
+    createHarborScene.mockRejectedValueOnce(new Error('asset unavailable'));
+    const button = document.getElementById('retry-3d-btn');
+    button.click();
+    await vi.waitFor(() => expect(errorSpy).toHaveBeenCalledWith('3D scene init failed:', expect.any(Error)));
+
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(button.style.display).not.toBe('none');
+    expect(button.disabled).toBe(false);
+    button.click();
+    await vi.waitFor(() => expect(document.getElementById('fallback-video').style.display).toBe('none'));
+  });
+
+  it('gives a restored scene a fresh slow-frame window', async () => {
+    await startLoop();
+    let timestamp = performance.now();
+    const frame = () => rafQueue.shift()(timestamp += 84);
+    for (let i = 0; i < 40; i++) frame();
+    const video = document.getElementById('fallback-video');
+    expect(video.style.display).toBe('block');
+
+    document.getElementById('retry-3d-btn').click();
+    await vi.waitFor(() => expect(video.style.display).toBe('none'));
+    frame();
+    expect(video.style.display).toBe('none');
+
+    for (let i = 0; i < 40; i++) frame();
+    expect(video.style.display).toBe('block');
+  });
 });

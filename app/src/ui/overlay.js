@@ -202,7 +202,7 @@ export function createOverlay(rootEl, { replayData, onSelectModel, onSelectSpeed
     </div>
 
     <div style="position: absolute; left: 0; right: 0; bottom: 0; min-height: 30px; padding: 3px 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #000000; border-top: 1px solid rgba(220,232,245,0.16); font-size: 12px; line-height: 1.25; color: #bcc7d1;">
-      <span><span style="color: #29d9ff;">Recorded:</span> ship counts, departures, forecasts, and ranges from the 2026 walk-forward test.</span>
+      <span><span style="color: #29d9ff;">Recorded:</span> ship counts, departures, forecasts, and ranges from the 2026 walk-forward test. <a href="https://github.com/nhangen/container-dwell" target="_blank" rel="noreferrer" style="color: #29d9ff; text-decoration: none;">github.com/nhangen/container-dwell</a></span>
       <span><span style="color: #ff7a1a;">Illustration:</span> harbor layout simplified from the public port map; ship, crane, and truck motion is a looping time-lapse; which terminal each ship uses and which ships count as unexpected are assigned deterministically per day. Containers: <a href="https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5" target="_blank" rel="noreferrer" style="color: #bcc7d1;">"Container Pack" by drcrazzie</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" style="color: #bcc7d1;">CC BY 4.0</a>, resized. Ships and cranes: "SCS Aberfan" by martyn169, "SY Carola" by ScottishMaritimeMuseum, "Hero prop - Harbour Crane" by assetfactory, and a ship deck crane, from Sketchfab, sliced into parts.</span>
     </div>
   `;

@@ -24,5 +24,10 @@ export function createFpsWatchdog({ minFps = 20, sustainSec = 3, startupSec = 8,
     disarm() {
       armed = false;
     },
+    reset() {
+      armed = true;
+      elapsed = 0;
+      slowSec = 0;
+    },
   };
 }

@@ -75,6 +75,7 @@ async function init() {
     videoEl.poster = media.poster;
     videoEl.style.display = 'block';
     playVideo();
+    overlay.updatePanels(state);
     refreshTags();
   }
 
@@ -166,7 +167,13 @@ async function init() {
   overlay.updatePanels(state);
   refreshTags();
 
+  let retryPending = false;
+
   async function startScene() {
+    if (retryPending) return false;
+    retryPending = true;
+    const retryBtn = document.getElementById('retry-3d-btn');
+    if (retryBtn) retryBtn.disabled = true;
     let api = null;
     try {
       api = await createHarborScene(canvas, {
@@ -181,6 +188,8 @@ async function init() {
         activateVideoFallback(`3D scene init failed: ${describeError(err)}`);
       }
     }
+    retryPending = false;
+    if (retryBtn) retryBtn.disabled = false;
     if (!api) return false;
     sceneApi = api;
     canvas.style.display = '';
@@ -188,9 +197,11 @@ async function init() {
     videoEl.removeAttribute('src');
     videoEl.load();
     state.useFallbackVideo = false;
+    slowStart.reset();
     const { dockedSet } = getBerthStatus();
     try {
       sceneApi.setDay(dockedSet, simTime, true);
+      sceneApi.setView(state.view);
     } catch (err) {
       failScene('setDay', err);
     }
@@ -199,14 +210,15 @@ async function init() {
     return true;
   }
 
+  const slowStart = createFpsWatchdog();
+  canvas.addEventListener('pointerdown', slowStart.disarm);
+  canvas.addEventListener('wheel', slowStart.disarm, { passive: true });
+
   if (!(await startScene())) {
     activateVideoFallback('WebGL2 unavailable');
   }
 
   let lastTs = performance.now();
-  const slowStart = createFpsWatchdog();
-  canvas.addEventListener('pointerdown', slowStart.disarm);
-  canvas.addEventListener('wheel', slowStart.disarm, { passive: true });
 
   function tick(now) {
     requestAnimationFrame(tick);
