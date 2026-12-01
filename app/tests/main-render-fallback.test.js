@@ -172,6 +172,19 @@ describe('main render loop fallback', () => {
     expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', '3D scene render failed: null');
   });
 
+  it('activates video fallback when the initial setDay throws during init', async () => {
+    sceneApi.setDay.mockImplementation(() => {
+      throw new Error('init setDay boom');
+    });
+
+    await startLoop();
+
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('fallback-video').style.display).toBe('block');
+    expect(document.querySelector('[role=alert]')).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith('Switching to video fallback:', expect.stringContaining('init setDay boom'));
+  });
+
   it('does not tear down the 3D scene for an overlay error', async () => {
     let armed = false;
     vi.doMock('../src/ui/overlay.js', async (importOriginal) => {

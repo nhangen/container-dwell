@@ -175,7 +175,11 @@ async function init() {
     activateVideoFallback(fallbackReason);
   } else {
     const { dockedSet } = getBerthStatus();
-    sceneApi.setDay(dockedSet, 0, true);
+    try {
+      sceneApi.setDay(dockedSet, 0, true);
+    } catch (err) {
+      failScene('setDay', err);
+    }
     refreshTags();
   }
 
