@@ -44,4 +44,12 @@ describe('fps watchdog', () => {
     watchdog.disarm();
     expect(feed(watchdog, 5, 12)).toBe(false);
   });
+
+  it('breaks a slow streak when startup is interrupted', () => {
+    const watchdog = createFpsWatchdog();
+    expect(feed(watchdog, 2.5, 12)).toBe(false);
+    watchdog.interrupt();
+    expect(feed(watchdog, 0.6, 12)).toBe(false);
+    expect(feed(watchdog, 2.6, 12)).toBe(true);
+  });
 });

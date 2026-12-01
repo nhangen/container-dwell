@@ -7,8 +7,8 @@
     "predev": "node scripts/build-data.mjs",
     "dev": "vite",
     "prebuild": "node scripts/build-data.mjs",
-    "build": "vite build",
-    "preview": "vite preview",
+    "build": "vite build --base=/demo/",
+    "preview": "vite preview --base=/demo/",
     "pretest": "node scripts/build-data.mjs",
     "test": "vitest run"
   },

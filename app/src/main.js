@@ -75,6 +75,7 @@ async function init() {
     videoEl.poster = media.poster;
     videoEl.style.display = 'block';
     playVideo();
+    overlay.updatePanels(state);
     refreshTags();
   }
 
@@ -152,6 +153,9 @@ async function init() {
     onSelectDay(dayIndex) {
       applyDay(dayIndex, true);
     },
+    onRetryScene() {
+      startScene();
+    },
   });
 
   window.addEventListener('keydown', (e) => {
@@ -163,42 +167,73 @@ async function init() {
   overlay.updatePanels(state);
   refreshTags();
 
-  let fallbackReason = 'WebGL2 unavailable';
-  try {
-    sceneApi = await createHarborScene(canvas, {
-      width: DESIGN_W,
-      height: DESIGN_H,
-      initialView: state.view,
-    });
-  } catch (err) {
-    console.error('3D scene init failed:', err);
-    fallbackReason = `3D scene init failed: ${describeError(err)}`;
-    sceneApi = null;
-  }
+  let retryPending = false;
 
-  if (!sceneApi) {
-    activateVideoFallback(fallbackReason);
-  } else {
+  async function startScene() {
+    if (retryPending) return false;
+    retryPending = true;
+    const retryBtn = document.getElementById('retry-3d-btn');
+    if (retryBtn) retryBtn.disabled = true;
+    let api = null;
+    try {
+      api = await createHarborScene(canvas, {
+        width: DESIGN_W,
+        height: DESIGN_H,
+        initialView: state.view,
+      });
+    } catch (err) {
+      console.error('3D scene init failed:', err);
+      api = null;
+      if (!state.useFallbackVideo) {
+        activateVideoFallback(`3D scene init failed: ${describeError(err)}`);
+      }
+    }
+    retryPending = false;
+    if (retryBtn) retryBtn.disabled = false;
+    if (!api) return false;
+    sceneApi = api;
+    canvas.style.display = '';
+    videoEl.style.display = 'none';
+    videoEl.removeAttribute('src');
+    videoEl.load();
+    state.useFallbackVideo = false;
+    slowStart.reset();
     const { dockedSet } = getBerthStatus();
     try {
-      sceneApi.setDay(dockedSet, 0, true);
+      sceneApi.setDay(dockedSet, simTime, true);
+      sceneApi.setView(state.view);
     } catch (err) {
       failScene('setDay', err);
     }
+    overlay.updatePanels(state);
     refreshTags();
+    return true;
   }
 
-  let lastTs = performance.now();
   const slowStart = createFpsWatchdog();
   canvas.addEventListener('pointerdown', slowStart.disarm);
   canvas.addEventListener('wheel', slowStart.disarm, { passive: true });
 
+  if (!(await startScene())) {
+    activateVideoFallback('WebGL2 unavailable');
+  }
+
+  let lastTs = performance.now();
+  let visibilityChanged = false;
+  document.addEventListener('visibilitychange', () => {
+    visibilityChanged = true;
+    slowStart.interrupt();
+  });
+
   function tick(now) {
     requestAnimationFrame(tick);
-    const rawDt = Math.min(0.1, (now - lastTs) / 1000);
+    const realDt = (now - lastTs) / 1000;
+    const rawDt = Math.min(0.1, realDt);
     lastTs = now;
 
-    if (sceneApi && !document.hidden && rawDt > 0 && slowStart.check(rawDt)) {
+    if (visibilityChanged) {
+      visibilityChanged = false;
+    } else if (sceneApi && !document.hidden && realDt > 0 && slowStart.check(realDt)) {
       activateVideoFallback('low frame rate during startup');
     }
 
