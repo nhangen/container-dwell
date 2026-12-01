@@ -26,6 +26,12 @@ describe('fps watchdog', () => {
     expect(feed(watchdog, 8, 12)).toBe(false);
   });
 
+  it('keeps the scene when a slowdown starts too late in the window to last 3 s', () => {
+    const watchdog = createFpsWatchdog();
+    expect(feed(watchdog, 6, 60)).toBe(false);
+    expect(feed(watchdog, 10, 12)).toBe(false);
+  });
+
   it('stops checking once the viewer moves the camera, even inside the startup window', () => {
     const watchdog = createFpsWatchdog();
     expect(feed(watchdog, 1, 60)).toBe(false);
