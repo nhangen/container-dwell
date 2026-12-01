@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const replayData = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/replay.json'), 'utf8'));
+
+describe('main render loop fallback', () => {
+  let sceneApi;
+  let rafQueue;
+  let warnSpy;
+  let errorSpy;
+
+  beforeEach(() => {
+    vi.resetModules();
+    rafQueue = [];
+
+    document.body.innerHTML = `
+      <div id="design-frame">
+        <canvas id="harbor-canvas" width="1440" height="900"></canvas>
+        <video id="fallback-video"></video>
+      </div>
+    `;
+
+    const videoEl = document.getElementById('fallback-video');
+    videoEl.play = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal('requestAnimationFrame', (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    sceneApi = {
+      setDay: vi.fn(),
+      setView: vi.fn(),
+      renderFrame: vi.fn(),
+      projectBerths: vi.fn(() => null),
+      dispose: vi.fn(),
+    };
+
+    vi.doMock('../src/data.js', () => ({
+      loadReplayData: vi.fn().mockResolvedValue(replayData),
+    }));
+
+    vi.doMock('../src/scene/index.js', () => ({
+      createHarborScene: vi.fn().mockResolvedValue(sceneApi),
+    }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('activates video fallback on the first renderFrame throw and stops rendering', async () => {
+    sceneApi.renderFrame.mockImplementation(() => {
+      throw new Error('rig update boom');
+    });
+
+    await import('../src/main.js');
+    await vi.waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+
+    const tick = rafQueue.shift();
+    expect(() => tick(performance.now() + 16)).not.toThrow();
+
+    const canvas = document.getElementById('harbor-canvas');
+    const videoEl = document.getElementById('fallback-video');
+
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+    expect(canvas.style.display).toBe('none');
+    expect(videoEl.style.display).toBe('block');
+    expect(videoEl.src).toContain('video/la-harbor.mp4');
+    expect(videoEl.play).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('3D scene render failed:', expect.any(Error));
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Switching to video fallback:',
+      expect.stringContaining('rig update boom'),
+    );
+
+    // Subsequent frames must not re-enter renderFrame or dispose.
+    const nextTick = rafQueue.shift();
+    expect(() => nextTick(performance.now() + 32)).not.toThrow();
+    expect(sceneApi.renderFrame).toHaveBeenCalledTimes(1);
+    expect(sceneApi.dispose).toHaveBeenCalledTimes(1);
+  });
+});

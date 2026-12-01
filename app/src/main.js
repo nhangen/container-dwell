@@ -187,8 +187,13 @@ async function init() {
     }
 
     if (sceneApi) {
-      sceneApi.renderFrame(simTime);
-      refreshTags();
+      try {
+        sceneApi.renderFrame(simTime);
+        refreshTags();
+      } catch (err) {
+        console.error('3D scene render failed:', err);
+        activateVideoFallback(`3D scene render failed: ${err?.message ?? String(err)}`);
+      }
     }
   }
 
