@@ -4,6 +4,34 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Berth Watch · Port of Los Angeles 2026 Replay</title>
+    <meta
+      name="description"
+      content="Interactive 3D Port of Los Angeles time-lapse replaying 115 business days of 2026 container vessel berth forecasts against actual daily berth counts."
+    />
+    <meta name="theme-color" content="#05070a" />
+    <link rel="canonical" href="https://container-dwell.pages.dev/demo/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Berth Watch" />
+    <meta property="og:title" content="Berth Watch · Port of Los Angeles 2026 Replay" />
+    <meta
+      property="og:description"
+      content="Interactive 3D Port of Los Angeles time-lapse replaying 115 business days of 2026 container vessel berth forecasts against actual daily berth counts."
+    />
+    <meta property="og:url" content="https://container-dwell.pages.dev/demo/" />
+    <meta property="og:image" content="https://container-dwell.pages.dev/demo/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Berth Watch 3D Port of Los Angeles container vessel forecast replay" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Berth Watch · Port of Los Angeles 2026 Replay" />
+    <meta
+      name="twitter:description"
+      content="Interactive 3D Port of Los Angeles time-lapse replaying 115 business days of 2026 container vessel berth forecasts against actual daily berth counts."
+    />
+    <meta name="twitter:image" content="https://container-dwell.pages.dev/demo/og-image.png" />
+    <meta name="twitter:image:alt" content="Berth Watch 3D Port of Los Angeles container vessel forecast replay" />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@300;500;600;700&family=Saira+Semi+Condensed:wght@400;500;600&display=swap"
@@ -69,5 +97,50 @@
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>
+    <script>
+      (() => {
+        const { origin, pathname } = window.location;
+        const canonical = new URL(document.querySelector('link[rel="canonical"]').href);
+        if (origin !== canonical.origin || pathname !== canonical.pathname) return;
+
+        const measurementId = 'G-L0FLF1BM8N';
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { window.dataLayer.push(arguments); }
+        window.gtag = gtag;
+        gtag('js', new Date());
+        gtag('config', measurementId, { page_referrer: document.referrer ? new URL(document.referrer).origin : '' });
+
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;
+        document.head.append(script);
+
+        document.addEventListener('click', trackClick, true);
+        document.addEventListener('auxclick', trackClick, true);
+        function trackClick(event) {
+          var target = event.target instanceof Element ? event.target.closest('a, button') : null;
+          if (!target) return;
+          if (event.type === 'auxclick' && (!(target instanceof HTMLAnchorElement) || event.button !== 1)) return;
+          if (event.type === 'click' && event.button !== 0) return;
+          var destination;
+          if (target instanceof HTMLAnchorElement) {
+            var url = new URL(target.href, window.location.href);
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+              destination = url.origin === window.location.origin
+                ? url.pathname + url.hash
+                : url.hostname + url.pathname;
+            }
+          }
+          var section = target.closest('section, header, footer');
+          var parameters = {
+            element_type: target instanceof HTMLAnchorElement ? 'link' : 'button',
+            element_label: (target.getAttribute('aria-label') || target.textContent || '').trim().slice(0, 80)
+          };
+          if (section && section.id) parameters.section_id = section.id;
+          if (destination) parameters.destination = destination;
+          gtag('event', 'site_click', parameters);
+        }
+      })();
+    </script>
   </body>
 </html>
