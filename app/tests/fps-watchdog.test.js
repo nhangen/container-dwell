@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { createFpsWatchdog } from '../src/fpsWatchdog.js';
+
+function feed(watchdog, seconds, fps) {
+  const dt = 1 / fps;
+  let tripped = false;
+  for (let t = 0; t < seconds; t += dt) tripped = watchdog(dt) || tripped;
+  return tripped;
+}
+
+describe('fps watchdog', () => {
+  it('trips when a slow start stays under 20 fps for 3 s', () => {
+    expect(feed(createFpsWatchdog(), 3.2, 12)).toBe(true);
+  });
+
+  it('does not trip on a dip shorter than 3 s', () => {
+    const watchdog = createFpsWatchdog();
+    expect(feed(watchdog, 2.5, 12)).toBe(false);
+    expect(feed(watchdog, 1, 60)).toBe(false);
+    expect(feed(watchdog, 2.5, 12)).toBe(false);
+  });
+
+  it('ignores a slowdown after the startup window, such as zooming out to the whole port', () => {
+    const watchdog = createFpsWatchdog();
+    expect(feed(watchdog, 10, 60)).toBe(false);
+    expect(feed(watchdog, 8, 12)).toBe(false);
+  });
+});

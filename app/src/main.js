@@ -2,6 +2,7 @@ import { createHarborScene } from './scene/index.js';
 import { assignBerths, computeBerthStatus } from './scene/dailyState.js';
 import { createOverlay } from './ui/overlay.js';
 import { loadReplayData } from './data.js';
+import { createFpsWatchdog } from './fpsWatchdog.js';
 
 const BASE = import.meta.env.BASE_URL;
 const DESIGN_W = 1440;
@@ -155,23 +156,15 @@ async function init() {
   }
 
   let lastTs = performance.now();
-  let lowFpsSec = 0;
+  const slowStart = createFpsWatchdog();
 
   function tick(now) {
     requestAnimationFrame(tick);
     const rawDt = Math.min(0.1, (now - lastTs) / 1000);
     lastTs = now;
 
-    if (sceneApi && !document.hidden && rawDt > 0) {
-      const fps = 1 / rawDt;
-      if (fps < 20) {
-        lowFpsSec += rawDt;
-        if (lowFpsSec >= 3.0) {
-          activateVideoFallback('FPS stayed under 20 fps for 3s');
-        }
-      } else {
-        lowFpsSec = 0;
-      }
+    if (sceneApi && !document.hidden && rawDt > 0 && slowStart(rawDt)) {
+      activateVideoFallback('FPS stayed under 20 fps for 3s during startup');
     }
 
     if (state.speed > 0) {
