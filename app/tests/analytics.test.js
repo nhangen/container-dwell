@@ -117,5 +117,8 @@ describe('demo social metadata', () => {
     expect(stub.querySelector('body a').getAttribute('href')).toBe('/demo/');
     expect(stub.querySelector('script')).toBeNull();
     expect(stub.querySelector('meta[name="robots"]')).toBeNull();
+    const description = (doc) => doc.querySelector('meta[name="description"]').getAttribute('content');
+    expect(description(stub)).toBe(description(demo));
+    expect(stub.querySelector('link[rel="icon"]').getAttribute('href')).toBe('/demo/favicon.svg');
   });
 });
