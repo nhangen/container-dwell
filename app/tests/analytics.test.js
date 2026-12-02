@@ -93,4 +93,32 @@ describe('demo social metadata', () => {
     }
     expect(existsSync(resolve(APP_DIR, 'public/favicon.svg'))).toBe(true);
   });
+
+  it('gives the bare-domain stub the same social card as the demo and sends people to /demo/', () => {
+    const window = new Window();
+    windows.push(window);
+    const parse = (source) => new window.DOMParser().parseFromString(source, 'text/html');
+    const demo = parse(html);
+    const stub = parse(readFileSync(resolve(APP_DIR, 'root/index.html'), 'utf8'));
+    const cardTags = (doc) =>
+      Object.fromEntries(
+        [...doc.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')].map((meta) => [
+          meta.getAttribute('property') ?? meta.getAttribute('name'),
+          meta.getAttribute('content'),
+        ]),
+      );
+    const stubCard = cardTags(stub);
+    expect(stubCard).toEqual(cardTags(demo));
+    expect(stubCard['og:image']).toBe(demoUrl + 'og-image.png');
+    expect(stubCard['twitter:card']).toBe('summary_large_image');
+    expect(stub.title).toBe(demo.title);
+    expect(stub.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(demoUrl);
+    expect(stub.querySelector('meta[http-equiv="refresh"]').getAttribute('content')).toBe('0;url=/demo/');
+    expect(stub.querySelector('body a').getAttribute('href')).toBe('/demo/');
+    expect(stub.querySelector('script')).toBeNull();
+    expect(stub.querySelector('meta[name="robots"]')).toBeNull();
+    const description = (doc) => doc.querySelector('meta[name="description"]').getAttribute('content');
+    expect(description(stub)).toBe(description(demo));
+    expect(stub.querySelector('link[rel="icon"]').getAttribute('href')).toBe('/demo/favicon.svg');
+  });
 });
