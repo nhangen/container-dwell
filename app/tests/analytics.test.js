@@ -116,5 +116,6 @@ describe('demo social metadata', () => {
     expect(stub.querySelector('meta[http-equiv="refresh"]').getAttribute('content')).toBe('0;url=/demo/');
     expect(stub.querySelector('body a').getAttribute('href')).toBe('/demo/');
     expect(stub.querySelector('script')).toBeNull();
+    expect(stub.querySelector('meta[name="robots"]')).toBeNull();
   });
 });
