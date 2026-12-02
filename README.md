@@ -66,6 +66,7 @@ The harbor view opens centered on the main container quay. Drag to orbit, right-
 - **Illustration:** the 3D harbor layout is simplified from the public port map; ship, crane, RTG, and truck motion is a looping time-lapse; which terminal each ship uses and which ships count as unexpected are assigned deterministically per day.
 - **3D model credits:** Containers: ["Container Pack" by drcrazzie](https://sketchfab.com/3d-models/container-pack-0d416a9bcfc14978aa50e80281dfe9a5) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), resized. Ships and cranes: "SCS Aberfan" by martyn169, "SY Carola" by ScottishMaritimeMuseum, "Hero prop - Harbour Crane" by assetfactory, and a ship deck crane, from Sketchfab, sliced into parts.
 - **Analytics:** `app/index.html` loads Google Analytics 4 (`googletagmanager.com/gtag/js`) for property `Berth Watch (container-dwell.pages.dev)` (`G-L0FLF1BM8N`) and tracks link/button clicks via `site_click`. The tag loads only on the canonical demo, so local and preview builds do not send events to this property.
+- **Deploy layout:** the Cloudflare Pages upload puts `app/dist/` under `demo/` and `app/root/index.html` at the site root. The root page carries the same social card as the demo, so links to the bare domain unfurl, and it redirects visitors to `/demo/`.
 
 ## Why berth count
 
